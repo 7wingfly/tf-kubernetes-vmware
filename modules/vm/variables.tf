@@ -89,7 +89,7 @@ variable "local_user" {
 }
 
 variable "ssh_key_file" {
-  type = string
+  type    = string
   default = "~/.ssh/template-ubuntu-24-04.pem"
 }
 

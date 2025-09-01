@@ -45,11 +45,10 @@ module "kubernetes_node_master" {
     vsphere_tag.kubernetes_role_master.id,
     vsphere_tag.kubernetes_cluster[each.key].id
   ]
-  script_version         = each.value.script_version
-  k8s_master_node        = true
-  k8s_lb_ip_range        = each.value.lb_ip_range
-  k8s_cni                = each.value.cni
-  k8s_install_git_branch = "hotfix/hubble-tolerations"
+  script_version  = each.value.script_version
+  k8s_master_node = true
+  k8s_lb_ip_range = each.value.lb_ip_range
+  k8s_cni         = each.value.cni
 }
 
 module "kubernetes_node_worker" {

@@ -7,6 +7,6 @@ output "vm_all_ips" {
 }
 
 output "init_script" {
-  value = vsphere_virtual_machine.kubernetes_node.clone[0].customize[0].linux_options[0].script_text
+  value     = vsphere_virtual_machine.kubernetes_node.clone[0].customize[0].linux_options[0].script_text
   sensitive = true
 }
