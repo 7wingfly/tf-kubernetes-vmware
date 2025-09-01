@@ -9,3 +9,13 @@ data "external" "k8s_join_command" {
   depends_on = [vsphere_virtual_machine.kubernetes_node]
 }
 
+data "external" "k8s_kube_config" {
+  count   = var.k8s_master_node ? 1 : 0
+  program = ["pwsh", "${path.module}/scripts/Get-KubeConfig.ps1"]
+  query = {
+    ip_address = vsphere_virtual_machine.kubernetes_node.default_ip_address
+    username   = var.local_user
+    keyfile    = var.ssh_key_file
+  }
+  depends_on = [vsphere_virtual_machine.kubernetes_node]
+}

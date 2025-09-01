@@ -117,19 +117,11 @@ variable "k8s_cni" {
 
 # k8s worker variables
 
-variable "k8s_master_ip" {
+variable "k8s_join_command" {
   type    = string
   default = ""
-}
-
-variable "k8s_token" {
-  type      = string
-  default   = ""
-  sensitive = true
-}
-
-variable "k8s_cert_hash" {
-  type      = string
-  default   = ""
-  sensitive = true
+  validation {
+    condition     = length(var.k8s_join_command) == 0 || can(regex("^(kubeadm join|Unknown)", var.k8s_join_command))
+    error_message = "Join command is invalid"
+  }
 }

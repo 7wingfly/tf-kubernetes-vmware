@@ -12,4 +12,10 @@ output "init_script" {
 
 output "k8s_join_command" {
   value = var.k8s_master_node ? data.external.k8s_join_command[0].result.content : null
+  sensitive = true
+}
+
+output "k8s_kube_config" {
+  value = var.k8s_master_node ? data.external.k8s_kube_config[0].result.content : null
+  sensitive = true
 }

@@ -45,14 +45,16 @@ module "kubernetes_node_master" {
     vsphere_tag.kubernetes_role_master.id,
     vsphere_tag.kubernetes_cluster[each.key].id
   ]
-  script_version  = each.value.script_version
-  k8s_master_node = true
-  k8s_lb_ip_range = each.value.lb_ip_range
-  k8s_cni         = each.value.cni
+  script_version         = each.value.script_version
+  k8s_master_node        = true
+  k8s_lb_ip_range        = each.value.lb_ip_range
+  k8s_cni                = each.value.cni
+  k8s_install_git_branch = each.value.k8s_install_git_branch
 }
 
 module "kubernetes_node_worker" {
   for_each             = { for w in local.workers : w.key => w }
+  depends_on           = [module.kubernetes_node_master]
   source               = "./modules/vm"
   firmware             = each.value.cluster == "Green" ? "bios" : "efi" # TEMPORARY. REMOVE AFTER NEW CLUSTERS
   name                 = each.value.vm_name
@@ -70,7 +72,13 @@ module "kubernetes_node_worker" {
     vsphere_tag.kubernetes_role_worker.id,
     vsphere_tag.kubernetes_cluster[each.value.cluster].id
   ]
-  k8s_master_node = false
-  script_version  = each.value.script_version
-  depends_on      = [module.kubernetes_node_master]
+  script_version         = each.value.script_version
+  k8s_join_command       = module.kubernetes_node_master[each.value.cluster].k8s_join_command
+  k8s_install_git_branch = each.value.k8s_install_git_branch
+}
+
+resource "local_file" "kube_config" {
+  for_each = { for c in var.kubernetes_clusters : c.name => c }
+  content_base64  = module.kubernetes_node_master[each.key].k8s_kube_config
+  filename = "kube_config/${lower(each.key)}.conf"
 }

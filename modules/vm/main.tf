@@ -37,15 +37,13 @@ resource "vsphere_virtual_machine" "kubernetes_node" {
         host_name = lower(var.name)
         domain    = var.domain
         script_text = var.script_text == null ? templatefile("${path.module}/scripts/vm_init.sh", {
-          script_version  = var.script_version
-          local_user      = var.local_user
-          git_branch      = var.k8s_install_git_branch
-          k8s_role        = var.k8s_master_node ? "master" : "worker"
-          k8s_lb_ip_range = var.k8s_lb_ip_range
-          k8s_cni         = var.k8s_cni
-          k8s_master_ip   = var.k8s_master_ip
-          k8s_token       = var.k8s_token
-          k8s_cert_hash   = var.k8s_cert_hash
+          script_version   = var.script_version
+          local_user       = var.local_user
+          git_branch       = var.k8s_install_git_branch
+          k8s_role         = var.k8s_master_node ? "master" : "worker"
+          k8s_lb_ip_range  = var.k8s_lb_ip_range
+          k8s_cni          = var.k8s_cni
+          k8s_join_command = var.k8s_join_command
         }) : var.script_text
       }
     }

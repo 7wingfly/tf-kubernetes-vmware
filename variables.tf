@@ -21,11 +21,12 @@ variable "datastore" {
 
 variable "kubernetes_clusters" {
   type = list(object({
-    name           = string
-    nodes          = number
-    lb_ip_range    = string
-    cni            = string
-    script_version = string
+    name                   = string
+    nodes                  = number
+    lb_ip_range            = string
+    cni                    = string
+    script_version         = optional(string, "1.2")
+    k8s_install_git_branch = optional(string, "main")
   }))
 }
 
