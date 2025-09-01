@@ -35,6 +35,8 @@ chmod +x /tmp/setup_node.sh
 export SUDO_USER="${local_user}"
 export HOME="/home/${local_user}"
 
+flock /var/lib/dpkg/lock-frontend -c "echo 'Lock released'"
+
 if [ "${k8s_role}" = "master" ]; then
   /tmp/setup_node.sh \
     --k8s-load-balancer-ip-range ${k8s_lb_ip_range} \
@@ -45,8 +47,6 @@ else
     --token ${k8s_token} \
     --discovery-token-ca-cert-hash ${k8s_cert_hash} >> "$logPath" 2>&1
 fi
-
-kubeadm token create --print-join-command > ${k8s_join_cmd_output_file}
 
 log Complete!
 

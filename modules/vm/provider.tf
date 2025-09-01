@@ -2,7 +2,7 @@ terraform {
   required_providers {
     windns = {
       source  = "nrkno/windns"
-      version = "1.0.0"
+      version = "1.0.5"
     }
   }
 }

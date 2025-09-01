@@ -7,6 +7,9 @@ output "vm_all_ips" {
 }
 
 output "init_script" {
-  value     = vsphere_virtual_machine.kubernetes_node.clone[0].customize[0].linux_options[0].script_text
-  sensitive = true
+  value = vsphere_virtual_machine.kubernetes_node.clone[0].customize[0].linux_options[0].script_text
+}
+
+output "k8s_join_command" {
+  value = var.k8s_master_node ? data.external.k8s_join_command[0].result.content : null
 }

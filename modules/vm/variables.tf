@@ -93,11 +93,6 @@ variable "ssh_key_file" {
   default = "~/.ssh/template-ubuntu-24-04.pem"
 }
 
-variable "k8s_join_cmd_output_file" {
-  type    = string
-  default = "/tmp/kube_join_command.sh"
-}
-
 variable "k8s_install_git_branch" {
   type    = string
   default = "main"
