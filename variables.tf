@@ -2,11 +2,11 @@ variable "vsphere_server" {
   type = string
 }
 
-variable "vsphere_username" {
+variable "terraform_username" {
   type = string
 }
 
-variable "vsphere_password" {
+variable "terraform_password" {
   type      = string
   sensitive = true
 }
@@ -36,13 +36,4 @@ variable "win_dns_domain" {
 
 variable "win_dns_server" {
   type = string
-}
-
-variable "win_dns_username" {
-  type = string
-}
-
-variable "win_dns_password" {
-  type      = string
-  sensitive = true
 }

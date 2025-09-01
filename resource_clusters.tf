@@ -78,7 +78,7 @@ module "kubernetes_node_worker" {
 }
 
 resource "local_file" "kube_config" {
-  for_each = { for c in var.kubernetes_clusters : c.name => c }
-  content_base64  = module.kubernetes_node_master[each.key].k8s_kube_config
-  filename = "kube_config/${lower(each.key)}.conf"
+  for_each       = { for c in var.kubernetes_clusters : c.name => c }
+  content_base64 = module.kubernetes_node_master[each.key].k8s_kube_config
+  filename       = "kube_config/${lower(each.key)}.conf"
 }
