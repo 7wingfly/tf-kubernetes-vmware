@@ -38,7 +38,7 @@ resource "vsphere_virtual_machine" "kubernetes_node" {
         domain    = var.domain
         script_text = var.script_text == null ? templatefile("${path.module}/scripts/vm_init.sh", {
           script_version   = var.script_version
-          local_user       = var.local_user
+          local_user       = local.ssh_username
           git_branch       = var.k8s_install_git_branch
           k8s_role         = var.k8s_master_node ? "master" : "worker"
           k8s_lb_ip_range  = var.k8s_lb_ip_range

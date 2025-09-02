@@ -78,21 +78,6 @@ variable "script_text" {
   default = null
 }
 
-variable "local_user" {
-  type        = string
-  description = "Username of existing user on VM template"
-  default     = "ben"
-  validation {
-    condition     = length(trimspace(var.local_user)) > 0
-    error_message = "local_user must be a non-empty string."
-  }
-}
-
-variable "ssh_key_file" {
-  type    = string
-  default = "~/.ssh/template-ubuntu-24-04.pem"
-}
-
 variable "k8s_install_git_branch" {
   type    = string
   default = "main"

@@ -1,8 +1,14 @@
+using namespace System.IO
 $inputJson = [Console]::In.ReadToEnd() | ConvertFrom-Json
 
 [string] $ip_address = $inputJson.ip_address;
 [string] $username = $inputJson.username
 [string] $keyfile = $inputJson.keyfile
+
+if (![File]::Exists($keyfile)) {
+    Write-Error "Key file '$keyFile' could not be found."
+    exit 1
+}
 
 if ([string]::IsNullOrEmpty($ip_address)) {
     return @{ content = [Convert]::ToBase64String([System.Text.Encoding]::UTF8.GetBytes("Unknown IP (VM may be turned off or not yet created)")) } | ConvertTo-Json -Compress

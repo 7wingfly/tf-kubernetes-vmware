@@ -3,8 +3,8 @@ data "external" "k8s_join_command" {
   program = ["pwsh", "${path.module}/scripts/Get-KubeJoinCommand.ps1"]
   query = {
     ip_address = vsphere_virtual_machine.kubernetes_node.default_ip_address
-    username   = var.local_user
-    keyfile    = var.ssh_key_file
+    username   = local.ssh_username
+    keyfile    = local.ssh_key_file
   }
   depends_on = [vsphere_virtual_machine.kubernetes_node]
 }
@@ -14,8 +14,8 @@ data "external" "k8s_kube_config" {
   program = ["pwsh", "${path.module}/scripts/Get-KubeConfig.ps1"]
   query = {
     ip_address = vsphere_virtual_machine.kubernetes_node.default_ip_address
-    username   = var.local_user
-    keyfile    = var.ssh_key_file
+    username   = local.ssh_username
+    keyfile    = local.ssh_key_file
   }
   depends_on = [vsphere_virtual_machine.kubernetes_node]
 }
