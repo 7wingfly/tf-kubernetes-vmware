@@ -23,43 +23,45 @@ if [ "$phase" = "postcustomization" ]; then
     fi
     sleep 2
   done
-fi
 
-log "Starting Kubernetes install script for ${k8s_role} role !"
+  log "Starting Kubernetes install script for ${k8s_role} role !"
 
-export script_url="https://raw.githubusercontent.com/7wingfly/autok8s/${git_branch}/setup_${k8s_role}_node.sh"
+  export script_url="https://raw.githubusercontent.com/7wingfly/autok8s/${git_branch}/setup_${k8s_role}_node.sh"
 
-curl -fsSL "$script_url" -o /tmp/setup_node.sh
-chmod +x /tmp/setup_node.sh
+  curl -fsSL "$script_url" -o /tmp/setup_node.sh
+  chmod +x /tmp/setup_node.sh
 
-export SUDO_USER="${local_user}"
-export HOME="/home/${local_user}"
+  export SUDO_USER="${local_user}"
+  export HOME="/home/${local_user}"
 
-flock /var/lib/dpkg/lock-frontend -c "echo 'Lock released'"
+  flock /var/lib/dpkg/lock-frontend -c "echo 'Lock released'"
 
-if [ "${k8s_role}" = "master" ]; then
-  /tmp/setup_node.sh \
-    --k8s-load-balancer-ip-range ${k8s_lb_ip_range} \
-    --k8s-cni ${k8s_cni} >> "$logPath" 2>&1
-else
-  joincmd="${k8s_join_command}"
+  if [ "${k8s_role}" = "master" ]; then
+    /tmp/setup_node.sh \
+      --k8s-load-balancer-ip-range ${k8s_lb_ip_range} \
+      --k8s-cni ${k8s_cni} >> "$logPath" 2>&1
+  else
+    joincmd="${k8s_join_command}"
 
-  if [[ ! $joincmd =~ ^kubeadm.join ]]; then
-    log "Join command is invalid: '$joincmd'"
-    exit 0
+    if [[ ! $joincmd =~ ^kubeadm.join ]]; then
+      log "Join command is invalid: '$joincmd'"
+      exit 0
+    fi
+
+    params=($joincmd)
+    master_ip=$(echo $${params[2]} | cut -d: -f1)
+    token=$${params[4]}
+    hash=$${params[6]}
+    
+    /tmp/setup_node.sh \
+      --k8s-master-ip $master_ip \
+      --token $token \
+      --discovery-token-ca-cert-hash $hash >> "$logPath" 2>&1
   fi
 
-  params=($joincmd)
-  master_ip=$(echo $${params[2]} | cut -d: -f1)
-  token=$${params[4]}
-  hash=$${params[6]}
-  
-  /tmp/setup_node.sh \
-    --k8s-master-ip $master_ip \
-    --token $token \
-    --discovery-token-ca-cert-hash $hash >> "$logPath" 2>&1
+  log "Complete!"
+  exit 0
 fi
 
-log Complete!
-
-exit 0
+log "Unknown or missing phase argument"
+exit 1
