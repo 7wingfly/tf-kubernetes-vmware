@@ -39,4 +39,4 @@ while ([datetime]::Now -lt $startTime.AddMinutes($timeoutMinutes)) {
     }
 }
 
-return @{ content = "Timed out waiting for join command." } | ConvertTo-Json -Compress
+return @{ content = [Convert]::ToBase64String([System.Text.Encoding]::UTF8.GetBytes("Timed out waiting for join command.")) } | ConvertTo-Json -Compress

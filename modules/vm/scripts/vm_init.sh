@@ -8,9 +8,70 @@ log() { printf "%s | %s\n" "$(date -u '+%a %d %T %Z %Y')" "$*" | tee -a "$logPat
 
 log "Starting $phase script. Version: ${script_version}"
 
-if [ "$phase" = "precustomization" ]; then  
+mount="/mnt/disk2"
+
+## Pre Customization Script
+
+if [ "$phase" = "precustomization" ]; then
+  if [ "${k8s_role}" = "master" ]; then
+    # Format and mount disk 2
+    disk2="/dev/sdb"    
+    partition="$${disk2}1"
+    fstype="ext4"
+
+    if [[ ! -b "$disk2" ]]; then
+      log "Block device $disk2 not found."
+      exit 0
+    fi
+
+    if lsblk -no MOUNTPOINT "$disk2" | grep -q .; then
+      log "$disk2 is mounted already."
+      exit 0
+    fi
+
+    if [[ -z "$(lsblk -no NAME "$disk2" | tail -n +2)" ]]; then
+      log "Creating partitions on $disk2"
+      wipefs -a "$disk2" >/dev/null 2>&1 || true
+      parted -s "$disk2" mklabel gpt
+      parted -s -a optimal "$disk2" mkpart primary "$fstype" 0% 100%
+      partprobe "$disk2" || true
+      udevadm settle || true
+    else
+      log "Partitions already present on $disk2; leaving them as-is."
+    fi
+
+    if [[ -z "$(lsblk -no FSTYPE "$partition" 2>/dev/null)" ]]; then
+      log "Formatting partition $partition on $disk2"
+      mkfs."$fstype" -q -F -L "Data Disk" "$partition" 2>>"$logPath"
+    else
+      log "$partition already has a filesystem; not reformatting."
+    fi
+
+    uuid="$(blkid -s UUID -o value "$partition" 2>>"$logPath")"
+    fstab_entry="UUID=$uuid $mount $fstype defaults,nofail 0 2"
+
+    if ! grep -qE "^\s*UUID=$uuid\s" /etc/fstab; then
+      echo "$fstab_entry" >> /etc/fstab
+      log "Added: $fstab_entry to /etc/fstab"
+      systemctl daemon-reload
+    else
+      log "Entry for UUID $uuid already present in /etc/fstab."
+    fi
+
+    if mountpoint -q "$mount"; then
+      log "$mount is already mounted."
+    else
+      log "Mounting to $mount."
+      mkdir -p /mnt/disk2      
+      mount -U "$uuid" "$mount" || true
+    fi
+
+    log "Disk configuration complete."
+  fi
   exit 0
 fi
+
+## Post Customization Script
 
 if [ "$phase" = "postcustomization" ]; then
   log "Getting network status:"
@@ -31,15 +92,20 @@ if [ "$phase" = "postcustomization" ]; then
   curl -fsSL "$script_url" -o /tmp/setup_node.sh
   chmod +x /tmp/setup_node.sh
 
+  # These env vars don't exist when this script is executed by VMWare  
   export SUDO_USER="${local_user}"
   export HOME="/home/${local_user}"
 
   flock /var/lib/dpkg/lock-frontend -c "echo 'Lock released'"
 
   if [ "${k8s_role}" = "master" ]; then
+    pvroot="$mount/persistentvolumes"
     /tmp/setup_node.sh \
       --k8s-load-balancer-ip-range ${k8s_lb_ip_range} \
-      --k8s-cni ${k8s_cni} >> "$logPath" 2>&1
+      --k8s-cni ${k8s_cni} >> "$logPath" 2>&1 \
+      --nfs-default-storage-class true \
+      --nfs-share-path $pvroot/nfs \
+      --smb-share-path $pvroot/smb
   else
     joincmd="${k8s_join_command}"
 
@@ -59,9 +125,9 @@ if [ "$phase" = "postcustomization" ]; then
       --discovery-token-ca-cert-hash $hash >> "$logPath" 2>&1
   fi
 
-  log "Complete!"
+  log "Post-customization complete!"
   exit 0
 fi
 
 log "Unknown or missing phase argument"
-exit 1
+exit 0
