@@ -24,7 +24,7 @@ joincmdfile="/tmp/kube_join"
 if [[ -f $joincmdfile ]]; then
     cat $joincmdfile
 else
-    joincmd=$(kubeadm token create --print-join-command)
+    joincmd=$(kubeadm token create --print-join-command --ttl 0)
     if [[ $joincmd =~ ^kubeadm.join ]]; then
         echo $joincmd > $joincmdfile
         echo $joincmd

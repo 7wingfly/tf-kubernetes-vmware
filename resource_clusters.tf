@@ -73,7 +73,10 @@ module "kubernetes_node_worker" {
     vsphere_tag.kubernetes_cluster[each.value.cluster].id
   ]
   script_version         = each.value.script_version
-  k8s_join_command       = module.kubernetes_node_master[each.value.cluster].k8s_join_command
+  k8s_cluster_name       = each.value.cluster
+  k8s_join_ip            = module.kubernetes_node_master[each.value.cluster].vm_ip
+  k8s_join_token         = module.kubernetes_node_master[each.value.cluster].k8s_join_token
+  k8s_join_cert_hash     = module.kubernetes_node_master[each.value.cluster].k8s_join_cert_hash
   k8s_install_git_branch = each.value.k8s_install_git_branch
 }
 

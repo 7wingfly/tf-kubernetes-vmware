@@ -106,23 +106,11 @@ if [ "$phase" = "postcustomization" ]; then
       --nfs-default-storage-class true \
       --nfs-share-path $pvroot/nfs \
       --smb-share-path $pvroot/smb
-  else
-    joincmd="${k8s_join_command}"
-
-    if [[ ! $joincmd =~ ^kubeadm.join ]]; then
-      log "Join command is invalid: '$joincmd'"
-      exit 0
-    fi
-
-    params=($joincmd)
-    master_ip=$(echo $${params[2]} | cut -d: -f1)
-    token=$${params[4]}
-    hash=$${params[6]}
-    
+  else    
     /tmp/setup_node.sh \
-      --k8s-master-ip $master_ip \
-      --token $token \
-      --discovery-token-ca-cert-hash $hash >> "$logPath" 2>&1
+      --k8s-master-ip ${k8s_join_ip} \
+      --token ${k8s_join_token} \
+      --discovery-token-ca-cert-hash ${k8s_join_cert_hash} >> "$logPath" 2>&1
   fi
 
   log "Post-customization complete!"

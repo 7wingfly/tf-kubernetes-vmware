@@ -1,5 +1,5 @@
 output "vm_ip" {
-  value = vsphere_virtual_machine.kubernetes_node.default_ip_address
+  value = vsphere_virtual_machine.kubernetes_node.default_ip_address == null ? "Unknown" : vsphere_virtual_machine.kubernetes_node.default_ip_address
 }
 
 output "vm_all_ips" {
@@ -12,6 +12,16 @@ output "init_script" {
 
 output "k8s_join_command" {
   value     = var.k8s_master_node ? data.external.k8s_join_command[0].result.content : null
+  sensitive = true
+}
+
+output "k8s_join_token" {
+  value     = var.k8s_master_node ? try(regex("[a-z0-9]{6}\\.[a-z0-9]{16}", data.external.k8s_join_command[0].result.content), "Unknown") : null
+  sensitive = true
+}
+
+output "k8s_join_cert_hash" {
+  value     = var.k8s_master_node ? try(regex("sha256:.*$", data.external.k8s_join_command[0].result.content), "Unknown") : null
   sensitive = true
 }
 

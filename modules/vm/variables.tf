@@ -27,7 +27,7 @@ variable "disks" {
     {
       size             = 128
       disk_mode        = "persistent"
-      thin_provisioned = false
+      thin_provisioned = true
     }
   ]
 }
@@ -90,6 +90,11 @@ variable "k8s_master_node" {
 
 # k8s master variables
 
+variable "k8s_cluster_name" {
+  type    = string
+  default = ""
+}
+
 variable "k8s_lb_ip_range" {
   type    = string
   default = ""
@@ -102,11 +107,17 @@ variable "k8s_cni" {
 
 # k8s worker variables
 
-variable "k8s_join_command" {
+variable "k8s_join_ip" {
   type    = string
   default = ""
-  validation {
-    condition     = length(var.k8s_join_command) == 0 || can(regex("^(kubeadm join|Unknown)", var.k8s_join_command))
-    error_message = "Join command is invalid"
-  }
+}
+
+variable "k8s_join_token" {
+  type    = string
+  default = ""
+}
+
+variable "k8s_join_cert_hash" {
+  type    = string
+  default = ""
 }

@@ -37,13 +37,21 @@ resource "vsphere_virtual_machine" "kubernetes_node" {
         host_name = lower(var.name)
         domain    = var.domain
         script_text = var.script_text == null ? templatefile("${path.module}/scripts/vm_init.sh", {
-          script_version   = var.script_version
-          local_user       = local.ssh_username
-          git_branch       = var.k8s_install_git_branch
-          k8s_role         = var.k8s_master_node ? "master" : "worker"
+          # All node vars
+          script_version = var.script_version
+          local_user     = local.ssh_username
+          git_branch     = var.k8s_install_git_branch
+          k8s_role       = var.k8s_master_node ? "master" : "worker"
+
+          # Master node vars
+          k8s_cluster_name = var.k8s_cluster_name
           k8s_lb_ip_range  = var.k8s_lb_ip_range
           k8s_cni          = var.k8s_cni
-          k8s_join_command = var.k8s_join_command
+
+          # Worker node vars
+          k8s_join_ip        = var.k8s_join_ip
+          k8s_join_token     = var.k8s_join_token
+          k8s_join_cert_hash = var.k8s_join_cert_hash
         }) : var.script_text
       }
     }
@@ -73,3 +81,26 @@ resource "windns_record" "dns_record" {
   name       = lower(var.name)
   records    = [vsphere_virtual_machine.kubernetes_node.default_ip_address == null ? "0.0.0.0" : vsphere_virtual_machine.kubernetes_node.default_ip_address]
 }
+
+resource "null_resource" "drain_node" {
+  count      = var.k8s_master_node ? 0 : 1
+  depends_on = [vsphere_virtual_machine.kubernetes_node]
+  triggers = {
+    node_name   = lower(var.name)
+    kube_config = "./kube_config/${lower(var.k8s_cluster_name)}.conf"
+  }
+  provisioner "local-exec" {
+    when        = destroy
+    interpreter = ["pwsh", "-Command"]
+    command     = <<-EOT
+      kubectl get node ${self.triggers.node_name} --kubeconfig ${self.triggers.kube_config}
+      if ($?) {
+        kubectl cordon ${self.triggers.node_name} --kubeconfig ${self.triggers.kube_config}
+        kubectl drain ${self.triggers.node_name} --ignore-daemonsets --force --kubeconfig ${self.triggers.kube_config}
+        kubectl delete node ${self.triggers.node_name} --kubeconfig ${self.triggers.kube_config}
+      }      
+    EOT
+    on_failure  = continue
+  }
+}
+
