@@ -23,7 +23,6 @@ resource "vsphere_vapp_container" "vapp_kubernetes" {
 module "kubernetes_node_master" {
   for_each         = { for c in var.kubernetes_clusters : c.name => c }
   source           = "./modules/vm"
-  firmware         = can(regex("Green|Blue", each.key)) ? "bios" : "efi"
   name             = "SRV-K8S-${upper(each.key)}-MASTER"
   domain           = var.win_dns_domain
   resource_pool_id = vsphere_vapp_container.vapp_kubernetes[each.key].id
@@ -33,12 +32,14 @@ module "kubernetes_node_master" {
   template_uuid    = try(local.template_map[each.key], data.vsphere_virtual_machine.template_ubuntu_24_04.id)
   disks = [
     {
-      disk_mode = "persistent"
-      size      = can(regex("Red", each.key)) ? 256 : 128
+      disk_mode        = "persistent"
+      size             = 128
+      thin_provisioned = true
     },
     {
-      disk_mode = "independent_persistent"
-      size      = can(regex("Red", each.key)) ? 256 : 512
+      disk_mode        = "independent_persistent"
+      size             = 512
+      thin_provisioned = true
   }]
   tags = [
     vsphere_tag.management.id,
@@ -46,6 +47,7 @@ module "kubernetes_node_master" {
     vsphere_tag.kubernetes_cluster[each.key].id
   ]
   script_version         = each.value.script_version
+  k8s_cluster_name       = each.value.name
   k8s_master_node        = true
   k8s_lb_ip_range        = each.value.lb_ip_range
   k8s_cni                = each.value.cni
@@ -56,7 +58,6 @@ module "kubernetes_node_worker" {
   for_each             = { for w in local.workers : w.key => w }
   depends_on           = [module.kubernetes_node_master]
   source               = "./modules/vm"
-  firmware             = each.value.cluster == "Green" ? "bios" : "efi" # TEMPORARY. REMOVE AFTER NEW CLUSTERS
   name                 = each.value.vm_name
   domain               = var.win_dns_domain
   memory               = 6144
@@ -78,10 +79,4 @@ module "kubernetes_node_worker" {
   k8s_join_token         = module.kubernetes_node_master[each.value.cluster].k8s_join_token
   k8s_join_cert_hash     = module.kubernetes_node_master[each.value.cluster].k8s_join_cert_hash
   k8s_install_git_branch = each.value.k8s_install_git_branch
-}
-
-resource "local_file" "kube_config" {
-  for_each       = { for c in var.kubernetes_clusters : c.name => c }
-  content_base64 = module.kubernetes_node_master[each.key].k8s_kube_config
-  filename       = "kube_config/${lower(each.key)}.conf"
 }

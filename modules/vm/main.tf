@@ -84,10 +84,10 @@ resource "windns_record" "dns_record" {
 
 resource "null_resource" "drain_node" {
   count      = var.k8s_master_node ? 0 : 1
-  depends_on = [vsphere_virtual_machine.kubernetes_node]
+  depends_on = [vsphere_virtual_machine.kubernetes_node, local_file.kube_config]
   triggers = {
     node_name   = lower(var.name)
-    kube_config = "./kube_config/${lower(var.k8s_cluster_name)}.conf"
+    kube_config = "${path.module}/kube_config/${lower(var.k8s_cluster_name)}.conf"
   }
   provisioner "local-exec" {
     when        = destroy
@@ -104,3 +104,9 @@ resource "null_resource" "drain_node" {
   }
 }
 
+resource "local_file" "kube_config" {  
+  count          = var.k8s_master_node ? 1 : 0
+  depends_on     = [vsphere_virtual_machine.kubernetes_node]
+  content_base64 = data.external.k8s_kube_config[0].result.content
+  filename       = "${path.module}/kube_config/${lower(var.k8s_cluster_name)}.conf"
+}
