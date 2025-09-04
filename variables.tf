@@ -1,7 +1,3 @@
-variable "vsphere_server" {
-  type = string
-}
-
 variable "terraform_username" {
   type = string
 }
@@ -9,6 +5,10 @@ variable "terraform_username" {
 variable "terraform_password" {
   type      = string
   sensitive = true
+}
+
+variable "vsphere_server" {
+  type = string
 }
 
 variable "esxi_hostname" {
