@@ -44,7 +44,7 @@ resource "vsphere_virtual_machine" "kubernetes_node" {
           k8s_role       = var.k8s_master_node ? "master" : "worker"
 
           # Master node vars
-          k8s_cluster_name = var.k8s_cluster_name
+          k8s_cluster_name = lower(var.k8s_cluster_name)
           k8s_lb_ip_range  = var.k8s_lb_ip_range
           k8s_cni          = var.k8s_cni
 
