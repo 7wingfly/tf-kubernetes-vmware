@@ -100,12 +100,24 @@ if [ "$phase" = "postcustomization" ]; then
 
   if [ "${k8s_role}" = "master" ]; then
     pvroot="$mount/persistentvolumes"
+    config="/tmp/kubeadm-config.yaml"
+
+      cat <<EOF > $config
+apiVersion: kubeadm.k8s.io/v1beta4
+kind: ClusterConfiguration
+clusterName: ${k8s_cluster_name}
+networking:
+  podSubnet: "10.244.0.0/16"
+EOF
+
     /tmp/setup_node.sh \
       --k8s-load-balancer-ip-range ${k8s_lb_ip_range} \
       --k8s-cni ${k8s_cni} >> "$logPath" 2>&1 \
       --nfs-default-storage-class true \
       --nfs-share-path $pvroot/nfs \
-      --smb-share-path $pvroot/smb
+      --smb-share-path $pvroot/smb \
+      --k8s-kubeadm-config $config
+
   else    
     /tmp/setup_node.sh \
       --k8s-master-ip ${k8s_join_ip} \
