@@ -1,6 +1,7 @@
 using namespace System.IO
 $inputJson = [Console]::In.ReadToEnd() | ConvertFrom-Json
 
+[string] $power_state = $inputJson.power_state;
 [string] $ip_address = $inputJson.ip_address;
 [string] $username = $inputJson.username
 [string] $keyfile = $inputJson.keyfile
@@ -8,6 +9,10 @@ $inputJson = [Console]::In.ReadToEnd() | ConvertFrom-Json
 if (![File]::Exists($keyfile)) {
     Write-Error "Key file '$keyFile' could not be found."
     exit 1
+}
+
+if ($power_state -ne "on") {
+    return @{ content = [Convert]::ToBase64String([System.Text.Encoding]::UTF8.GetBytes("The VM is currently $power_state")) } | ConvertTo-Json -Compress
 }
 
 if ([string]::IsNullOrEmpty($ip_address)) {

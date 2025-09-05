@@ -2,6 +2,7 @@ data "external" "k8s_join_command" {
   count   = var.k8s_master_node ? 1 : 0
   program = ["pwsh", "${path.module}/scripts/Get-KubeJoinCommand.ps1"]
   query = {
+    power_state = vsphere_virtual_machine.kubernetes_node.power_state
     ip_address = vsphere_virtual_machine.kubernetes_node.default_ip_address
     username   = local.ssh_username
     keyfile    = local.ssh_key_file
@@ -13,6 +14,7 @@ data "external" "k8s_kube_config" {
   count   = var.k8s_master_node ? 1 : 0
   program = ["pwsh", "${path.module}/scripts/Get-KubeConfig.ps1"]
   query = {
+    power_state = vsphere_virtual_machine.kubernetes_node.power_state
     ip_address = vsphere_virtual_machine.kubernetes_node.default_ip_address
     username   = local.ssh_username
     keyfile    = local.ssh_key_file
