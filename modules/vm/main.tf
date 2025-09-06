@@ -44,9 +44,10 @@ resource "vsphere_virtual_machine" "kubernetes_node" {
           k8s_role       = var.k8s_master_node ? "master" : "worker"
 
           # Master node vars
-          k8s_cluster_name = lower(var.k8s_cluster_name)
-          k8s_lb_ip_range  = var.k8s_lb_ip_range
-          k8s_cni          = var.k8s_cni
+          k8s_allow_master_schedule = var.k8s_allow_master_schedule
+          k8s_cluster_name          = lower(var.k8s_cluster_name)
+          k8s_lb_ip_range           = var.k8s_lb_ip_range
+          k8s_cni                   = var.k8s_cni
 
           # Worker node vars
           k8s_join_ip        = var.k8s_join_ip
@@ -62,7 +63,8 @@ resource "vsphere_virtual_machine" "kubernetes_node" {
       clone[0].customize[0].linux_options[0].script_text
     ]
     replace_triggered_by = [
-      terraform_data.script_ver
+      terraform_data.script_ver,
+      terraform_data.k8s_cni
     ]
   }
 }
@@ -71,6 +73,13 @@ resource "terraform_data" "script_ver" {
   input = var.script_version
   triggers_replace = {
     script_version = var.script_version
+  }
+}
+
+resource "terraform_data" "k8s_cni" {
+  input = var.k8s_cni
+  triggers_replace = {
+    k8s_cni = var.k8s_cni
   }
 }
 
@@ -104,7 +113,7 @@ resource "null_resource" "drain_node" {
   }
 }
 
-resource "local_file" "kube_config" {  
+resource "local_file" "kube_config" {
   count          = var.k8s_master_node ? 1 : 0
   depends_on     = [vsphere_virtual_machine.kubernetes_node]
   content_base64 = data.external.k8s_kube_config[0].result.content

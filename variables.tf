@@ -21,12 +21,18 @@ variable "datastore" {
 
 variable "kubernetes_clusters" {
   type = list(object({
-    name                   = string
-    nodes                  = number
-    lb_ip_range            = string
-    cni                    = string
-    script_version         = optional(string, "1.2")
-    k8s_install_git_branch = optional(string, "main")
+    name                      = string
+    master_node_cpus          = optional(number, 4)
+    master_node_cores_per_cpu = optional(number, 4)
+    master_node_memory        = optional(number, 6144)
+    worker_nodes              = optional(number, 0)
+    worker_node_cpus          = optional(number, 8)
+    worker_node_cores_per_cpu = optional(number, 8)
+    worker_node_memory        = optional(number, 8192)
+    lb_ip_range               = string
+    cni                       = string
+    script_version            = optional(string, "1.2")
+    k8s_install_git_branch    = optional(string, "main")
   }))
 }
 

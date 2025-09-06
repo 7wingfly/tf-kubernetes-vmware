@@ -85,6 +85,12 @@ if [ "$phase" = "postcustomization" ]; then
     sleep 2
   done
 
+  log "Removing unattend-upgrades"
+
+  sudo systemctl kill unattended-upgrades.service
+  sudo systemctl disable unattended-upgrades.service
+  sudo apt-get purge unattended-upgrades -y || true
+
   log "Starting Kubernetes install script for ${k8s_role} role !"
 
   export script_url="https://raw.githubusercontent.com/7wingfly/autok8s/${git_branch}/setup_${k8s_role}_node.sh"
@@ -113,11 +119,11 @@ EOF
     /tmp/setup_node.sh \
       --k8s-load-balancer-ip-range ${k8s_lb_ip_range} \
       --k8s-cni ${k8s_cni} >> "$logPath" 2>&1 \
+      --k8s-kubeadm-config $config \
+      --k8s-allow-master-node-schedule ${k8s_allow_master_schedule} \
       --nfs-default-storage-class true \
       --nfs-share-path $pvroot/nfs \
-      --smb-share-path $pvroot/smb \
-      --k8s-kubeadm-config $config
-
+      --smb-share-path $pvroot/smb
   else    
     /tmp/setup_node.sh \
       --k8s-master-ip ${k8s_join_ip} \
