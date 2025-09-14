@@ -15,9 +15,9 @@ function Invoke-RemoteSSH([string] $Hostname, [string] $Username, [string] $KeyF
         return 1
     }
     
-    [DateTime] $startTime = [datetime]::now
+    [DateTime] $startTime = [DateTime]::now
 
-    while ([datetime]::Now -lt $startTime.AddMinutes($Timeout)) {
+    while ([DateTime]::Now -lt $startTime.AddMinutes($Timeout)) {
         [string] $content = & ssh -o StrictHostKeyChecking=no -i $keyfile "$Username@$Hostname" $($Script -Replace "`r", "")
         if ($LASTEXITCODE -eq 0 -and $content -and $content -match $RegexTest) {
             return (Get-Response -Message $content.Trim() -Base64:$Base64Content)

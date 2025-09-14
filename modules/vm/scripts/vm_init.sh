@@ -114,7 +114,17 @@ if [ "$phase" = "postcustomization" ]; then
       --k8s-allow-master-node-schedule ${k8s_allow_master_schedule} \
       --nfs-default-storage-class true \
       --nfs-share-path $pvroot/nfs \
-      --smb-share-path $pvroot/smb >> "$logPath" 2>&1
+      --smb-share-path $pvroot/smb \
+      --flux-install ${flux_install} \
+      --flux-git-org ${flux_git_org} \
+      --flux-git-repo ${flux_git_repo} \
+      --flux-git-branch ${flux_git_branch} \
+      --flux-git-path ${flux_git_path} \
+      --flux-git-auth-method https \
+      --flux-git-https-username ${flux_git_https_username} \
+      --flux-git-https-password ${flux_git_https_password} \
+      --flux-git-https-use-token-auth true \
+      >> "$logPath" 2>&1
   else    
     /tmp/setup_node.sh \
       --k8s-master-ip ${k8s_join_ip} \

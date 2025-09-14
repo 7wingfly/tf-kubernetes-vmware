@@ -53,6 +53,15 @@ resource "vsphere_virtual_machine" "kubernetes_node" {
           k8s_join_ip        = var.k8s_join_ip
           k8s_join_token     = var.k8s_join_token
           k8s_join_cert_hash = var.k8s_join_cert_hash
+
+          # Flux vars
+          flux_install            = var.flux_install
+          flux_git_org            = var.flux_git_org
+          flux_git_repo           = var.flux_git_repo
+          flux_git_branch         = var.flux_git_branch
+          flux_git_path           = lower(var.flux_git_path)
+          flux_git_https_username = var.flux_git_https_username
+          flux_git_https_password = var.flux_git_https_password
         }) : var.script_text
       }
     }
@@ -93,7 +102,7 @@ resource "windns_record" "dns_record" {
 
 resource "null_resource" "drain_node" {
   count      = var.k8s_master_node ? 0 : 1
-  depends_on = [vsphere_virtual_machine.kubernetes_node, local_file.kube_config]
+  depends_on = [vsphere_virtual_machine.kubernetes_node, local_sensitive_file.kube_config]
   triggers = {
     node_name   = lower(var.name)
     kube_config = "${path.module}/kube_config/${lower(var.k8s_cluster_name)}.conf"
@@ -105,7 +114,7 @@ resource "null_resource" "drain_node" {
       kubectl get node ${self.triggers.node_name} --kubeconfig ${self.triggers.kube_config}
       if ($?) {
         kubectl cordon ${self.triggers.node_name} --kubeconfig ${self.triggers.kube_config}
-        kubectl drain ${self.triggers.node_name} --ignore-daemonsets --force --kubeconfig ${self.triggers.kube_config}
+        kubectl drain ${self.triggers.node_name} --ignore-daemonsets --delete-emptydir-data --force --kubeconfig ${self.triggers.kube_config}
         kubectl delete node ${self.triggers.node_name} --kubeconfig ${self.triggers.kube_config}
       }      
     EOT
@@ -113,7 +122,7 @@ resource "null_resource" "drain_node" {
   }
 }
 
-resource "local_file" "kube_config" {
+resource "local_sensitive_file" "kube_config" {
   count          = var.k8s_master_node ? 1 : 0
   depends_on     = [vsphere_virtual_machine.kubernetes_node]
   content_base64 = data.external.k8s_kube_config[0].result.content

@@ -33,6 +33,10 @@ variable "kubernetes_clusters" {
     cni                       = string
     script_version            = optional(string, "1.2")
     k8s_install_git_branch    = optional(string, "main")
+    flux_install              = optional(bool, false)
+    flux_git_path             = optional(string, null)
+    flux_git_branch           = optional(string, "main")
+    flux_git_repo             = optional(string, "GitOps")
   }))
 }
 
@@ -42,4 +46,13 @@ variable "win_dns_domain" {
 
 variable "win_dns_server" {
   type = string
+}
+
+variable "flux_git_https_username" {
+  type = string
+}
+
+variable "flux_git_https_password" {
+  type      = string
+  sensitive = true
 }

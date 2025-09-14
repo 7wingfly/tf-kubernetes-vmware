@@ -56,6 +56,13 @@ module "kubernetes_node_master" {
   k8s_cni                   = each.value.cni
   k8s_install_git_branch    = each.value.k8s_install_git_branch
   k8s_allow_master_schedule = each.value.worker_nodes == 0
+  flux_install              = each.value.flux_install
+  flux_git_org              = var.flux_git_https_username
+  flux_git_repo             = each.value.flux_git_repo
+  flux_git_branch           = each.value.flux_git_branch
+  flux_git_path             = each.value.flux_git_path == null ? "clusters/${each.value.name}" : each.value.flux_git_path
+  flux_git_https_username   = var.flux_git_https_username
+  flux_git_https_password   = var.flux_git_https_password
 }
 
 module "kubernetes_node_worker" {
