@@ -7,5 +7,5 @@ output "vm_worker_ip" {
 }
 
 output "k8s_version" {
-  value = { for name, m in module.kubernetes_node_master : name => m.k8s_kube_version }
+  value = { for name, m in module.kubernetes_node_master : name => m.k8s_installed_version }
 }

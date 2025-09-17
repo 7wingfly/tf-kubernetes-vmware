@@ -22,7 +22,7 @@ data "external" "k8s_kube_config" {
   depends_on = [vsphere_virtual_machine.kubernetes_node]
 }
 
-data "external" "k8s_kube_version" {
+data "external" "k8s_installed_version" {
   count   = var.k8s_master_node ? 1 : 0
   program = ["pwsh", "${path.module}/scripts/Get-KubeVersion.ps1"]
   query = {
