@@ -108,6 +108,7 @@ if [ "$phase" = "postcustomization" ]; then
     pvroot="$mount/persistentvolumes"
 
     /tmp/setup_node.sh \
+      --k8s-version ${k8s_version} \
       --k8s-cluster-name ${k8s_cluster_name} \
       --k8s-load-balancer-ip-range ${k8s_lb_ip_range} \
       --k8s-cni ${k8s_cni} \
@@ -127,6 +128,7 @@ if [ "$phase" = "postcustomization" ]; then
       >> "$logPath" 2>&1
   else    
     /tmp/setup_node.sh \
+      --k8s-version ${k8s_version} \
       --k8s-master-ip ${k8s_join_ip} \
       --token ${k8s_join_token} \
       --discovery-token-ca-cert-hash ${k8s_join_cert_hash} >> "$logPath" 2>&1

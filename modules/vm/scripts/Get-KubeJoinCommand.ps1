@@ -13,7 +13,7 @@ if ($power_state -ne "on") {
 
 [string] $script = @'
 #!/bin/bash
-joincmdfile="/tmp/kube_join"
+joincmdfile="/etc/kubernetes/kube_join"
 
 if [[ -f $joincmdfile ]]; then
     cat $joincmdfile

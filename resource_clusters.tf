@@ -86,6 +86,7 @@ module "kubernetes_node_worker" {
   ]
   script_version         = each.value.cluster.script_version
   k8s_cluster_name       = each.value.cluster.name
+  k8s_version            = module.kubernetes_node_master[each.value.cluster.name].k8s_kube_version
   k8s_join_ip            = module.kubernetes_node_master[each.value.cluster.name].vm_ip
   k8s_join_token         = module.kubernetes_node_master[each.value.cluster.name].k8s_join_token
   k8s_join_cert_hash     = module.kubernetes_node_master[each.value.cluster.name].k8s_join_cert_hash

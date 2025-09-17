@@ -5,3 +5,7 @@ output "vm_master_ip" {
 output "vm_worker_ip" {
   value = { for name, m in module.kubernetes_node_worker : name => m.vm_ip }
 }
+
+output "k8s_version" {
+  value = { for name, m in module.kubernetes_node_master : name => m.k8s_kube_version }
+}

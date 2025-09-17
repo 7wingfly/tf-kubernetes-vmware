@@ -8,7 +8,7 @@ function Get-Response([string] $Message, [switch] $Base64) {
     return (@{ content = $Message } | ConvertTo-Json -Compress)
 }
 
-function Invoke-RemoteSSH([string] $Hostname, [string] $Username, [string] $KeyFile, [string] $Script, [switch] $Base64Content, [switch] $Base64Errors, [string] $RegexTest = "", [int] $Timeout = 20) {
+function Invoke-RemoteSSH([string] $Hostname, [string] $Username, [string] $KeyFile, [string] $Script, [switch] $Base64Content, [switch] $Base64Errors, [switch] $RawOutput, [string] $RegexTest = "", [int] $Timeout = 20) {
     Write-Host $base64 -ForegroundColor Red
     if (![File]::Exists($KeyFile)) {
         Write-Error "Key file '$KeyFile' could not be found."
@@ -20,7 +20,7 @@ function Invoke-RemoteSSH([string] $Hostname, [string] $Username, [string] $KeyF
     while ([DateTime]::Now -lt $startTime.AddMinutes($Timeout)) {
         [string] $content = & ssh -o StrictHostKeyChecking=no -i $keyfile "$Username@$Hostname" $($Script -Replace "`r", "")
         if ($LASTEXITCODE -eq 0 -and $content -and $content -match $RegexTest) {
-            return (Get-Response -Message $content.Trim() -Base64:$Base64Content)
+            return $RawOutput ? $content : (Get-Response -Message $content.Trim() -Base64:$Base64Content)
         }
         else {
             Start-Sleep -Seconds 3

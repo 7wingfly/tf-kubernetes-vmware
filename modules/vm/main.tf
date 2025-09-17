@@ -42,6 +42,7 @@ resource "vsphere_virtual_machine" "kubernetes_node" {
           local_user     = local.ssh_username
           git_branch     = var.k8s_install_git_branch
           k8s_role       = var.k8s_master_node ? "master" : "worker"
+          k8s_version    = var.k8s_version
 
           # Master node vars
           k8s_allow_master_schedule = var.k8s_allow_master_schedule
@@ -73,7 +74,8 @@ resource "vsphere_virtual_machine" "kubernetes_node" {
     ]
     replace_triggered_by = [
       terraform_data.script_ver,
-      terraform_data.k8s_cni
+      terraform_data.k8s_cni,
+      terraform_data.k8s_version
     ]
   }
 }
@@ -89,6 +91,13 @@ resource "terraform_data" "k8s_cni" {
   input = var.k8s_cni
   triggers_replace = {
     k8s_cni = var.k8s_cni
+  }
+}
+
+resource "terraform_data" "k8s_version" {
+  input = var.k8s_version
+  triggers_replace = {
+    k8s_version = var.k8s_version
   }
 }
 

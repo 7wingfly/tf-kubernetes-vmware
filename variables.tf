@@ -32,6 +32,7 @@ variable "kubernetes_clusters" {
     lb_ip_range               = string
     cni                       = string
     script_version            = optional(string, "1.2")
+    k8s_version               = optional(string, "latest")
     k8s_install_git_branch    = optional(string, "main")
     flux_install              = optional(bool, false)
     flux_git_path             = optional(string, null)

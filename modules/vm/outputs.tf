@@ -29,3 +29,7 @@ output "k8s_kube_config" {
   value     = var.k8s_master_node ? data.external.k8s_kube_config[0].result.content : null
   sensitive = true
 }
+
+output "k8s_kube_version" {
+  value = var.k8s_master_node && var.k8s_version == "latest" ? data.external.k8s_kube_version[0].result.content : var.k8s_version
+}
