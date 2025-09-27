@@ -47,7 +47,9 @@ module "kubernetes_node_master" {
   tags = [
     vsphere_tag.management.id,
     vsphere_tag.kubernetes_role_master.id,
-    vsphere_tag.kubernetes_cluster[each.key].id
+    vsphere_tag.kubernetes_cluster[each.key].id,
+    vsphere_tag.k8s_region_stneots.id,
+    vsphere_tag.k8s_zone_library.id
   ]
   script_version            = each.value.script_version
   k8s_version               = each.value.k8s_version
@@ -83,7 +85,9 @@ module "kubernetes_node_worker" {
   tags = [
     vsphere_tag.management.id,
     vsphere_tag.kubernetes_role_worker.id,
-    vsphere_tag.kubernetes_cluster[each.value.cluster.name].id
+    vsphere_tag.kubernetes_cluster[each.value.cluster.name].id,
+    vsphere_tag.k8s_region_stneots.id,
+    vsphere_tag.k8s_zone_library.id
   ]
   script_version         = each.value.cluster.script_version
   k8s_cluster_name       = each.value.cluster.name

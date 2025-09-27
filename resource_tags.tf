@@ -17,8 +17,50 @@ resource "vsphere_tag" "management" {
   description = "Managed by Terraform"
 }
 
+resource "vsphere_tag_category" "k8s_region" {
+  name        = "k8s-region"
+  cardinality = "SINGLE"
+  description = "Kubernetes region"
+
+  associable_types = [
+    "ClusterComputeResource",
+    "Datacenter",
+    "VirtualMachine",
+    "ResourcePool",
+    "VirtualApp",
+    "Folder",
+  ]
+}
+
+resource "vsphere_tag" "k8s_region_stneots" {
+  name        = "St.Neots"
+  category_id = vsphere_tag_category.k8s_region.id
+  description = "Kubernetes Cluster in St.Neots"
+}
+
+resource "vsphere_tag_category" "k8s_zone" {
+  name        = "k8s-zone"
+  cardinality = "SINGLE"
+  description = "Kubernetes zone"
+
+  associable_types = [
+    "ClusterComputeResource",
+    "Datacenter",
+    "VirtualMachine",
+    "ResourcePool",
+    "VirtualApp",
+    "Folder",
+  ]
+}
+
+resource "vsphere_tag" "k8s_zone_library" {
+  name        = "Library"
+  category_id = vsphere_tag_category.k8s_zone.id
+  description = "Kubernetes Cluster in the Library"
+}
+
 resource "vsphere_tag_category" "kubernetes_role" {
-  name        = "K8s Node Role"
+  name        = "k8s-node-role"
   cardinality = "SINGLE"
   description = "Indicates the role of the Kubernetes node"
 
@@ -28,19 +70,19 @@ resource "vsphere_tag_category" "kubernetes_role" {
 }
 
 resource "vsphere_tag" "kubernetes_role_master" {
-  name        = "Master"
+  name        = "master"
   category_id = vsphere_tag_category.kubernetes_role.id
   description = "Kubernetes Master Node"
 }
 
 resource "vsphere_tag" "kubernetes_role_worker" {
-  name        = "Worker"
+  name        = "worker"
   category_id = vsphere_tag_category.kubernetes_role.id
   description = "Kubernetes Worker Node"
 }
 
 resource "vsphere_tag_category" "kubernetes_cluster" {
-  name        = "K8s Cluster"
+  name        = "k8s-cluster-name"
   cardinality = "SINGLE"
   description = "Indicates the name of the Kubernetes cluster"
 
@@ -49,6 +91,8 @@ resource "vsphere_tag_category" "kubernetes_cluster" {
     "ResourcePool",
     "VirtualApp",
     "Folder",
+    "StoragePod",
+    "Datastore"
   ]
 }
 
