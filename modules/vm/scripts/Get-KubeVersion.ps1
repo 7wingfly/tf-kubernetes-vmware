@@ -11,13 +11,13 @@ if ($power_state -ne "on") {
     return (Get-Response "Unknown")
 }
 
-[object] $versionData = Invoke-RemoteSSH `
+[object] $kubeVersion = Invoke-RemoteSSH `
     -Hostname $ip_address `
     -Username $username `
     -KeyFile $keyFile `
     -RawOutput `
-    -Script "kubectl version -o json" | ConvertFrom-Json
+    -Script 'kubelet --version'
 
-[string] $kubeVersion = ($versionData.clientVersion.gitVersion -Replace "^v", "")
+$kubeVersion = ($kubeVersion -match '[0-9]+\.[0-9]+\.[0-9]+') ? $Matches[0] : "Unknown"
 
 return (Get-Response $kubeVersion)
