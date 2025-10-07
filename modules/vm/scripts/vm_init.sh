@@ -93,12 +93,19 @@ if [ "$phase" = "postcustomization" ]; then
 
   log "Starting Kubernetes install script for ${k8s_role} role !"
 
-  export script_url="https://raw.githubusercontent.com/7wingfly/autok8s/${git_branch}/setup_${k8s_role}_node.sh"
+  export k8s_script_url="https://raw.githubusercontent.com/7wingfly/autok8s/${git_branch}/setup_${k8s_role}_node.sh" 
 
-  curl -fsSL "$script_url" -o /tmp/setup_node.sh
-  chmod +x /tmp/setup_node.sh
+  curl -fsSL "$k8s_script_url" -o /tmp/install_k8s.sh
+  chmod +x /tmp/install_k8s.sh
 
-  # These env vars don't exist when this script is executed by VMWare  
+  if [ "${k8s_vmware_csi_install}" = true ]; then
+    export vmware_script_url="https://raw.githubusercontent.com/7wingfly/autok8s/${git_branch}/vmware/vmware_setup_${k8s_role}_node.sh"
+
+    curl -fsSL "$vmware_script_url" -o /tmp/install_vmware_csi_cpi.sh
+    chmod +x /tmp/install_vmware_csi_cpi.sh
+  fi
+
+  # These env vars don't exist when this script is executed by VMWare
   export SUDO_USER="${local_user}"
   export HOME="/home/${local_user}"
 
@@ -107,7 +114,7 @@ if [ "$phase" = "postcustomization" ]; then
   if [ "${k8s_role}" = "master" ]; then
     pvroot="$mount/persistentvolumes"
 
-    /tmp/setup_node.sh \
+    /tmp/install_k8s.sh \
       --k8s-version ${k8s_version} \
       --k8s-cluster-name ${k8s_cluster_name} \
       --k8s-load-balancer-ip-range ${k8s_lb_ip_range} \
@@ -126,12 +133,41 @@ if [ "$phase" = "postcustomization" ]; then
       --flux-git-https-password ${flux_git_https_password} \
       --flux-git-https-use-token-auth true \
       >> "$logPath" 2>&1
+
+    if [ "${k8s_vmware_csi_install}" = true ]; then
+      /tmp/install_vmware_csi_cpi.sh \
+        --vcenter-host ${k8s_vmware_csi_cpi_vcenter_hostname} \
+        --vcenter-username ${k8s_vmware_csi_cpi_vcenter_username} \
+        --vcenter-password ${k8s_vmware_csi_cpi_vcenter_password} \
+        --vcenter-insecure true \
+        --install-vsphere-cpi-driver ${k8s_vmware_cpi_install} \
+        --vsphere-cpi-tag-category-region ${k8s_vmware_cpi_region_tag_category} \
+        --vsphere-cpi-tag-category-zone ${k8s_vmware_cpi_zone_tag_category} \
+        --vsphere-cpi-tag-region ${k8s_vmware_cpi_region_tag} \
+        --vsphere-cpi-tag-zone ${k8s_vmware_cpi_zone_tag} \
+        >> "$logPath" 2>&1
+      fi
   else    
-    /tmp/setup_node.sh \
+    /tmp/install_k8s.sh \
       --k8s-version ${k8s_version} \
       --k8s-master-ip ${k8s_join_ip} \
       --token ${k8s_join_token} \
-      --discovery-token-ca-cert-hash ${k8s_join_cert_hash} >> "$logPath" 2>&1
+      --discovery-token-ca-cert-hash ${k8s_join_cert_hash} \
+      >> "$logPath" 2>&1
+
+    if [ "${k8s_vmware_csi_install}" = true ]; then
+      /tmp/install_vmware_csi_cpi.sh \
+        --vcenter-host ${k8s_vmware_csi_cpi_vcenter_hostname} \
+        --vcenter-username ${k8s_vmware_csi_cpi_vcenter_username} \
+        --vcenter-password ${k8s_vmware_csi_cpi_vcenter_password} \
+        --vcenter-insecure true \
+        --vsphere-cpi-create-tags false \
+        --vsphere-cpi-tag-category-region ${k8s_vmware_cpi_region_tag_category} \
+        --vsphere-cpi-tag-category-zone ${k8s_vmware_cpi_zone_tag_category} \
+        --vsphere-cpi-tag-region ${k8s_vmware_cpi_region_tag} \
+        --vsphere-cpi-tag-zone ${k8s_vmware_cpi_zone_tag} \
+        >> "$logPath" 2>&1
+    fi
   fi
 
   log "Post-customization complete!"

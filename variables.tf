@@ -7,6 +7,15 @@ variable "terraform_password" {
   sensitive = true
 }
 
+variable "kube_username" {
+  type = string
+}
+
+variable "kube_password" {
+  type      = string
+  sensitive = true
+}
+
 variable "vsphere_server" {
   type = string
 }
@@ -38,6 +47,10 @@ variable "kubernetes_clusters" {
     flux_git_path             = optional(string, null)
     flux_git_branch           = optional(string, "main")
     flux_git_repo             = optional(string, "GitOps")
+    vmware_csi_install        = optional(bool, false)
+    vmware_cpi_install        = optional(bool, false)
+    vmware_cpi_region         = optional(string, "St.Neots")
+    vmware_cpi_zone           = optional(string, "Library")
   }))
 }
 

@@ -70,3 +70,49 @@ variable "k8s_join_cert_hash" {
   type    = string
   default = ""
 }
+
+# k8s VMware CSI & CPI variables
+
+variable "k8s_vmware_csi_install" {
+  type    = bool
+  default = false
+}
+
+variable "k8s_vmware_cpi_install" {
+  type    = bool
+  default = false
+  validation {
+    condition     = var.k8s_vmware_csi_install == false && var.k8s_vmware_cpi_install == true ? false : true
+    error_message = "VMware CPI requires VMware CSI to be installed also."
+  }
+}
+
+variable "k8s_vmware_csi_cpi_vcenter_hostname" {
+  type = string
+}
+
+variable "k8s_vmware_csi_cpi_vcenter_username" {
+  type = string  
+}
+
+variable "k8s_vmware_csi_cpi_vcenter_password" {
+  type = string
+  sensitive = true
+}
+
+variable "k8s_vmware_cpi_region_tag_category" {
+  type = string
+}
+
+variable "k8s_vmware_cpi_zone_tag_category" {
+  type = string
+}
+
+variable "k8s_vmware_cpi_region_tag" {
+  type = string
+}
+
+variable "k8s_vmware_cpi_zone_tag" {
+  type = string
+}
+

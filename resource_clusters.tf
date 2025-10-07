@@ -48,24 +48,33 @@ module "kubernetes_node_master" {
     vsphere_tag.management.id,
     vsphere_tag.kubernetes_role_master.id,
     vsphere_tag.kubernetes_cluster[each.key].id,
-    vsphere_tag.k8s_region_stneots.id,
-    vsphere_tag.k8s_zone_library.id
+    vsphere_tag.k8s_region[each.value.vmware_cpi_region].id,
+    vsphere_tag.k8s_zone[each.value.vmware_cpi_zone].id
   ]
-  script_version            = each.value.script_version
-  k8s_version               = each.value.k8s_version
-  k8s_cluster_name          = each.value.name
-  k8s_master_node           = true
-  k8s_lb_ip_range           = each.value.lb_ip_range
-  k8s_cni                   = each.value.cni
-  k8s_install_git_branch    = each.value.k8s_install_git_branch
-  k8s_allow_master_schedule = each.value.worker_nodes == 0
-  flux_install              = each.value.flux_install
-  flux_git_org              = var.flux_git_https_username
-  flux_git_repo             = each.value.flux_git_repo
-  flux_git_branch           = each.value.flux_git_branch
-  flux_git_path             = each.value.flux_git_path == null ? "clusters/${each.value.name}" : each.value.flux_git_path
-  flux_git_https_username   = var.flux_git_https_username
-  flux_git_https_password   = var.flux_git_https_password
+  script_version                      = each.value.script_version
+  k8s_version                         = each.value.k8s_version
+  k8s_cluster_name                    = each.value.name
+  k8s_master_node                     = true
+  k8s_lb_ip_range                     = each.value.lb_ip_range
+  k8s_cni                             = each.value.cni
+  k8s_install_git_branch              = each.value.k8s_install_git_branch
+  k8s_allow_master_schedule           = each.value.worker_nodes == 0
+  k8s_vmware_csi_install              = each.value.vmware_csi_install
+  k8s_vmware_cpi_install              = each.value.vmware_cpi_install
+  k8s_vmware_csi_cpi_vcenter_hostname = var.vsphere_server
+  k8s_vmware_csi_cpi_vcenter_username = var.kube_username
+  k8s_vmware_csi_cpi_vcenter_password = var.kube_password
+  k8s_vmware_cpi_region_tag_category  = vsphere_tag_category.k8s_region.name
+  k8s_vmware_cpi_zone_tag_category    = vsphere_tag_category.k8s_zone.name
+  k8s_vmware_cpi_region_tag           = each.value.vmware_cpi_region
+  k8s_vmware_cpi_zone_tag             = each.value.vmware_cpi_zone
+  flux_install                        = each.value.flux_install
+  flux_git_org                        = var.flux_git_https_username
+  flux_git_repo                       = each.value.flux_git_repo
+  flux_git_branch                     = each.value.flux_git_branch
+  flux_git_path                       = each.value.flux_git_path == null ? "clusters/${each.value.name}" : each.value.flux_git_path
+  flux_git_https_username             = var.flux_git_https_username
+  flux_git_https_password             = var.flux_git_https_password
 }
 
 module "kubernetes_node_worker" {
@@ -86,14 +95,23 @@ module "kubernetes_node_worker" {
     vsphere_tag.management.id,
     vsphere_tag.kubernetes_role_worker.id,
     vsphere_tag.kubernetes_cluster[each.value.cluster.name].id,
-    vsphere_tag.k8s_region_stneots.id,
-    vsphere_tag.k8s_zone_library.id
+    vsphere_tag.k8s_region[each.value.cluster.vmware_cpi_region].id,
+    vsphere_tag.k8s_zone[each.value.cluster.vmware_cpi_zone].id
   ]
-  script_version         = each.value.cluster.script_version
-  k8s_cluster_name       = each.value.cluster.name
-  k8s_version            = module.kubernetes_node_master[each.value.cluster.name].k8s_kube_version
-  k8s_join_ip            = module.kubernetes_node_master[each.value.cluster.name].vm_ip
-  k8s_join_token         = module.kubernetes_node_master[each.value.cluster.name].k8s_join_token
-  k8s_join_cert_hash     = module.kubernetes_node_master[each.value.cluster.name].k8s_join_cert_hash
-  k8s_install_git_branch = each.value.cluster.k8s_install_git_branch
+  script_version                      = each.value.cluster.script_version
+  k8s_cluster_name                    = each.value.cluster.name
+  k8s_version                         = module.kubernetes_node_master[each.value.cluster.name].k8s_installed_version
+  k8s_join_ip                         = module.kubernetes_node_master[each.value.cluster.name].vm_ip
+  k8s_join_token                      = module.kubernetes_node_master[each.value.cluster.name].k8s_join_token
+  k8s_join_cert_hash                  = module.kubernetes_node_master[each.value.cluster.name].k8s_join_cert_hash
+  k8s_install_git_branch              = each.value.cluster.k8s_install_git_branch
+  k8s_vmware_csi_install              = each.value.cluster.vmware_csi_install
+  k8s_vmware_cpi_install              = each.value.cluster.vmware_cpi_install
+  k8s_vmware_csi_cpi_vcenter_hostname = var.vsphere_server
+  k8s_vmware_csi_cpi_vcenter_username = var.kube_username
+  k8s_vmware_csi_cpi_vcenter_password = var.kube_password
+  k8s_vmware_cpi_region_tag_category  = vsphere_tag_category.k8s_region.name
+  k8s_vmware_cpi_zone_tag_category    = vsphere_tag_category.k8s_zone.name
+  k8s_vmware_cpi_region_tag           = each.value.cluster.vmware_cpi_region
+  k8s_vmware_cpi_zone_tag             = each.value.cluster.vmware_cpi_zone
 }

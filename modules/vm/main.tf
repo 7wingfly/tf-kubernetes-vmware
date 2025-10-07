@@ -44,6 +44,17 @@ resource "vsphere_virtual_machine" "kubernetes_node" {
           k8s_role       = var.k8s_master_node ? "master" : "worker"
           k8s_version    = var.k8s_version
 
+          # VMWare CPI/CSI vars
+          k8s_vmware_csi_install              = var.k8s_vmware_csi_install
+          k8s_vmware_cpi_install              = var.k8s_vmware_cpi_install
+          k8s_vmware_csi_cpi_vcenter_hostname = var.k8s_vmware_csi_cpi_vcenter_hostname
+          k8s_vmware_csi_cpi_vcenter_username = var.k8s_vmware_csi_cpi_vcenter_username
+          k8s_vmware_csi_cpi_vcenter_password = var.k8s_vmware_csi_cpi_vcenter_password
+          k8s_vmware_cpi_region_tag_category  = var.k8s_vmware_cpi_region_tag_category
+          k8s_vmware_cpi_zone_tag_category    = var.k8s_vmware_cpi_zone_tag_category
+          k8s_vmware_cpi_region_tag           = var.k8s_vmware_cpi_region_tag
+          k8s_vmware_cpi_zone_tag             = var.k8s_vmware_cpi_zone_tag
+
           # Master node vars
           k8s_allow_master_schedule = var.k8s_allow_master_schedule
           k8s_cluster_name          = lower(var.k8s_cluster_name)
@@ -70,12 +81,12 @@ resource "vsphere_virtual_machine" "kubernetes_node" {
   tags = var.tags
   lifecycle {
     ignore_changes = [
-      clone[0].customize[0].linux_options[0].script_text
+      clone[0].customize[0].linux_options[0].script_text,
+      disk
     ]
     replace_triggered_by = [
       terraform_data.script_ver,
-      terraform_data.k8s_cni,
-      terraform_data.k8s_version
+      terraform_data.k8s_cni
     ]
   }
 }
@@ -91,13 +102,6 @@ resource "terraform_data" "k8s_cni" {
   input = var.k8s_cni
   triggers_replace = {
     k8s_cni = var.k8s_cni
-  }
-}
-
-resource "terraform_data" "k8s_version" {
-  input = var.k8s_version
-  triggers_replace = {
-    k8s_version = var.k8s_version
   }
 }
 
