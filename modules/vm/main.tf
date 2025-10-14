@@ -44,7 +44,7 @@ resource "vsphere_virtual_machine" "kubernetes_node" {
           k8s_role       = var.k8s_master_node ? "master" : "worker"
           k8s_version    = var.k8s_version
 
-          # VMWare CPI/CSI vars
+          # VMware CPI/CSI vars
           k8s_vmware_csi_install              = var.k8s_vmware_csi_install
           k8s_vmware_cpi_install              = var.k8s_vmware_cpi_install
           k8s_vmware_csi_cpi_vcenter_hostname = var.k8s_vmware_csi_cpi_vcenter_hostname
