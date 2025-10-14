@@ -93,21 +93,21 @@ if [ "$phase" = "postcustomization" ]; then
 
   log "Starting Kubernetes install script for ${k8s_role} role !"
 
-  export k8s_script_url="https://raw.githubusercontent.com/7wingfly/autok8s/${git_branch}/setup_${k8s_role}_node.sh" 
+  export base_url="https://raw.githubusercontent.com/7wingfly/autok8s/${git_branch}"
 
-  curl -fsSL "$k8s_script_url" -o /tmp/install_k8s.sh
+  curl -fsSL "$base_url/setup_${k8s_role}_node.sh" -o /tmp/install_k8s.sh
   chmod +x /tmp/install_k8s.sh
 
   if [ "${k8s_vmware_csi_install}" = true ]; then
-    export vmware_script_url="https://raw.githubusercontent.com/7wingfly/autok8s/${git_branch}/vmware/vmware_setup_${k8s_role}_node.sh"
-
-    curl -fsSL "$vmware_script_url" -o /tmp/install_vmware_csi_cpi.sh
+    curl -fsSL "$base_url/vmware/vmware_setup_${k8s_role}_node.sh" -o /tmp/install_vmware_csi_cpi.sh
     chmod +x /tmp/install_vmware_csi_cpi.sh
   fi
 
   # These env vars don't exist when this script is executed by VMWare
   export SUDO_USER="${local_user}"
   export HOME="/home/${local_user}"
+  
+  export cloud_provider=$([[ "${k8s_vmware_cpi_install}" == true ]] && echo "external" || echo "")
 
   flock /var/lib/dpkg/lock-frontend -c "echo 'Lock released'"
 
@@ -120,6 +120,7 @@ if [ "$phase" = "postcustomization" ]; then
       --k8s-load-balancer-ip-range ${k8s_lb_ip_range} \
       --k8s-cni ${k8s_cni} \
       --k8s-allow-master-node-schedule ${k8s_allow_master_schedule} \
+      --k8s-cloud-provider "$cloud_provider" \
       --nfs-default-storage-class true \
       --nfs-share-path $pvroot/nfs \
       --smb-share-path $pvroot/smb \
@@ -146,13 +147,14 @@ if [ "$phase" = "postcustomization" ]; then
         --vsphere-cpi-tag-region ${k8s_vmware_cpi_region_tag} \
         --vsphere-cpi-tag-zone ${k8s_vmware_cpi_zone_tag} \
         >> "$logPath" 2>&1
-      fi
+    fi
   else    
     /tmp/install_k8s.sh \
       --k8s-version ${k8s_version} \
       --k8s-master-ip ${k8s_join_ip} \
       --token ${k8s_join_token} \
       --discovery-token-ca-cert-hash ${k8s_join_cert_hash} \
+      --k8s-cloud-provider "$cloud_provider" \
       >> "$logPath" 2>&1
 
     if [ "${k8s_vmware_csi_install}" = true ]; then
