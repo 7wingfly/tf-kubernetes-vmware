@@ -8,8 +8,8 @@ variable "k8s_version" {
   type    = string
   default = "latest"
   validation {
-    condition     = can(regex("^(latest|[0-9]{1,2}(\\.[0-9]{1,2}){1,2})$", var.k8s_version))
-    error_message = "Kubernetes version must be 'latest' or in the format 'X.Y.Z', e.g. '1.34.1'."
+    condition     = can(regex("^(latest|Unknown|[0-9]{1,2}(\\.[0-9]{1,2}){1,2})$", var.k8s_version))
+    error_message = "Kubernetes version must be 'latest', 'Unknown', or in the format 'X.Y.Z', e.g. '1.34.1'."
   }
 }
 
@@ -92,11 +92,11 @@ variable "k8s_vmware_csi_cpi_vcenter_hostname" {
 }
 
 variable "k8s_vmware_csi_cpi_vcenter_username" {
-  type = string  
+  type = string
 }
 
 variable "k8s_vmware_csi_cpi_vcenter_password" {
-  type = string
+  type      = string
   sensitive = true
 }
 
