@@ -30,3 +30,6 @@ override.tf.json
 **/kube_config/*
 secrets.auto.tfvars
 *.pem
+/modules/vm/backup
+/modules/vm/sealed_secrets
+/.claude
