@@ -74,6 +74,9 @@ resource "vsphere_virtual_machine" "kubernetes_node" {
           flux_git_path           = lower(var.flux_git_path)
           flux_git_https_username = var.flux_git_https_username
           flux_git_https_password = var.flux_git_https_password
+          flux_sealed_secrets_cert = (length(data.local_sensitive_file.flux_sealed_secrets_cert_backup)
+            > 0 ? base64encode(data.local_sensitive_file.flux_sealed_secrets_cert_backup[0].content)
+          : "")
         }) : var.script_text
       }
     }

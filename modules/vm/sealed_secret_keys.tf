@@ -1,0 +1,46 @@
+data "external" "flux_sealed_secrets_cert_crt" {
+  count   = var.k8s_master_node ? 1 : 0
+  program = ["pwsh", "${path.module}/scripts/Get-SealedSecretCerts.ps1"]
+  query = {
+    power_state = vsphere_virtual_machine.kubernetes_node.power_state
+    ip_address  = vsphere_virtual_machine.kubernetes_node.default_ip_address
+    username    = local.ssh_username
+    keyfile     = local.ssh_key_file
+    cert_ext    = "crt"
+  }
+  depends_on = [vsphere_virtual_machine.kubernetes_node]
+}
+
+resource "local_file" "flux_sealed_secrets_cert_crt" { 
+  count          = var.k8s_master_node && var.flux_install ? 1 : 0
+  depends_on     = [vsphere_virtual_machine.kubernetes_node, local_sensitive_file.kube_config, data.external.flux_sealed_secrets_cert_crt]
+  content_base64 = data.external.flux_sealed_secrets_cert_crt[0].result.content
+  filename       = "${path.module}/sealed_secrets/${lower(var.k8s_cluster_name)}.crt"
+}
+
+resource "null_resource" "backup_flux_sealed_secrets_certs" {
+  count      = var.k8s_master_node && var.flux_install ? 1 : 0
+  depends_on = [vsphere_virtual_machine.kubernetes_node, local_sensitive_file.kube_config]
+  triggers = {
+    file        = local.flux_sealed_secrets_backup_file
+    kube_config = "${path.module}/kube_config/${lower(var.k8s_cluster_name)}.conf"
+  }
+  provisioner "local-exec" {
+    when        = destroy
+    interpreter = ["pwsh", "-Command"]
+    command     = <<-EOT
+      [IO.Directory]::CreateDirectory((Split-Path "${self.triggers.file}")) | Out-Null
+      [string] $secretName = $(kubectl get secret -l sealedsecrets.bitnami.com/sealed-secrets-key=active -n flux-system -o=jsonpath='{.items[0].metadata.name}' --kubeconfig ${self.triggers.kube_config})
+      [string] $secret = $(kubectl get secret $secretName -n flux-system -o yaml --kubeconfig ${self.triggers.kube_config} | Out-String)
+      if ($?) {
+        [IO.File]::WriteAllText("${self.triggers.file}", $secret)
+      }
+    EOT
+    on_failure  = continue
+  }
+}
+
+data "local_sensitive_file" "flux_sealed_secrets_cert_backup" {
+  count    = fileexists(local.flux_sealed_secrets_backup_file) ? 1 : 0
+  filename = local.flux_sealed_secrets_backup_file
+}

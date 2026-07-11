@@ -68,12 +68,26 @@ if [ "$phase" = "precustomization" ]; then
 
     log "Disk configuration complete."
   fi
+
+  # If timesync is disabled, the guest clock can be stale/behind at early boot and only gets corrected once NTP
+  # reaches out over the network - VMware's post-customize-guest.sh checks current time against the
+  # /.guest-customization-post-reboot-pending marker's timestamp to detect a completed reboot, so if that check
+  # runs before NTP has stepped the clock forward, it wrongly concludes the reboot hasn't happened yet and skips
+  # running postcustomization entirely.
+  log "VMWare Time Sync Service status: $(vmware-toolbox-cmd timesync status)"
+
+  log "Pre-customization complete!"
   exit 0
 fi
 
 ## Post Customization Script
 
 if [ "$phase" = "postcustomization" ]; then
+  if [ "${k8s_version}" = "Unknown" ]; then
+    log "Kubernetes version is set to 'Unknown'. If this is a worker node, the master node may not be available or powered on. Exiting postcustomization script."
+    exit 1
+  fi
+
   log "Getting network status:"
   networkctl status >> "$logPath" 2>&1 || true
   log "Checking internet access ..."
@@ -94,6 +108,7 @@ if [ "$phase" = "postcustomization" ]; then
   log "Starting Kubernetes install script for ${k8s_role} role !"
 
   export base_url="https://raw.githubusercontent.com/7wingfly/autok8s/${git_branch}"
+  #export base_url="http://srv-rds01.7wingfly.net/autok8s"  
 
   curl -fsSL "$base_url/setup_${k8s_role}_node.sh" -o /tmp/install_k8s.sh
   chmod +x /tmp/install_k8s.sh
@@ -147,6 +162,24 @@ if [ "$phase" = "postcustomization" ]; then
         --vsphere-cpi-tag-region ${k8s_vmware_cpi_region_tag} \
         --vsphere-cpi-tag-zone ${k8s_vmware_cpi_zone_tag} \
         >> "$logPath" 2>&1
+    fi
+
+    export flux_sealed_secrets_cert_b64=${flux_sealed_secrets_cert}
+
+    if [[ -n "$flux_sealed_secrets_cert_b64" ]]; then
+      log "Restoring Sealed-Secrets certificate from backup."
+      export KUBECONFIG="/etc/kubernetes/admin.conf"
+      export secretFile="/tmp/sealed-secrets-backup.yaml"
+
+      log "Deleting existing Sealed-Secrets Secret ..."
+      kubectl delete secret -n flux-system -l sealedsecrets.bitnami.com/sealed-secrets-key=active >> "$logPath" 2>&1 || true
+      
+      log "Applying restored Sealed-Secrets Secret ..."
+      echo $flux_sealed_secrets_cert_b64 | base64 -d > $secretFile
+      kubectl apply -f $secretFile >> "$logPath" 2>&1
+
+      log "Restarting Sealed-Secrets Deployment ..."
+      kubectl rollout restart deployment sealed-secrets-controller -n flux-system >> "$logPath" 2>&1
     fi
   else    
     /tmp/install_k8s.sh \
