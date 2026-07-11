@@ -24,7 +24,7 @@ variable "esxi_hostname" {
   type = string
 }
 
-variable "datastore" {
+variable "template_datastore" {
   type = string
 }
 
@@ -51,6 +51,7 @@ variable "kubernetes_clusters" {
     vmware_cpi_install        = optional(bool, false)
     vmware_cpi_region         = optional(string, "St.Neots")
     vmware_cpi_zone           = optional(string, "Library")
+    vmware_datastore          = optional(string, "SRV-ESXi05:DS1")
   }))
 }
 

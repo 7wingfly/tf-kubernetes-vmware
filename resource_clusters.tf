@@ -29,7 +29,7 @@ module "kubernetes_node_master" {
   num_cpus             = each.value.master_node_cpus
   num_cores_per_socket = each.value.master_node_cores_per_cpu
   resource_pool_id     = vsphere_vapp_container.vapp_kubernetes[each.key].id
-  datastore_id         = data.vsphere_datastore.datastore.id
+  datastore_id         = data.vsphere_datastore.datastore[each.key].id
   host_system_id       = data.vsphere_host.host.id
   network_id           = data.vsphere_network.network.id
   template_uuid        = try(local.template_map[each.key], data.vsphere_virtual_machine.template_ubuntu_24_04.id)
@@ -87,7 +87,7 @@ module "kubernetes_node_worker" {
   num_cpus             = each.value.cluster.worker_node_cpus
   num_cores_per_socket = each.value.cluster.worker_node_cores_per_cpu
   resource_pool_id     = vsphere_vapp_container.vapp_kubernetes[each.value.cluster.name].id
-  datastore_id         = data.vsphere_datastore.datastore.id
+  datastore_id         = data.vsphere_datastore.datastore[each.value.cluster.name].id
   host_system_id       = data.vsphere_host.host.id
   network_id           = data.vsphere_network.network.id
   template_uuid        = try(local.template_map[each.value.cluster.name], data.vsphere_virtual_machine.template_ubuntu_24_04.id)

@@ -2,8 +2,14 @@ data "vsphere_datacenter" "datacenter" {
   name = "Datacenter"
 }
 
+data "vsphere_datastore" "template_datastore" {  
+  name          =  var.template_datastore
+  datacenter_id = data.vsphere_datacenter.datacenter.id
+}
+
 data "vsphere_datastore" "datastore" {
-  name          = var.datastore
+  for_each             = { for c in var.kubernetes_clusters : c.name => c }
+  name          =  each.value.vmware_datastore
   datacenter_id = data.vsphere_datacenter.datacenter.id
 }
 
