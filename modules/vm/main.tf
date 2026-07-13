@@ -121,7 +121,7 @@ resource "null_resource" "drain_node" {
   depends_on = [vsphere_virtual_machine.kubernetes_node, local_sensitive_file.kube_config]
   triggers = {
     node_name   = lower(var.name)
-    kube_config = "${path.module}/kube_config/${lower(var.k8s_cluster_name)}.conf"
+    kube_config = local.kube_config_file
   }
   provisioner "local-exec" {
     when        = destroy
@@ -142,5 +142,5 @@ resource "local_sensitive_file" "kube_config" {
   count          = var.k8s_master_node ? 1 : 0
   depends_on     = [vsphere_virtual_machine.kubernetes_node]
   content_base64 = data.external.k8s_kube_config[0].result.content
-  filename       = "${path.module}/kube_config/${lower(var.k8s_cluster_name)}.conf"
+  filename       = local.kube_config_file
 }

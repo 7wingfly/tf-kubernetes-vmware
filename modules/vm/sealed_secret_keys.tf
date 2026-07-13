@@ -1,6 +1,6 @@
 data "external" "flux_sealed_secrets_cert_crt" {
   count   = var.k8s_master_node ? 1 : 0
-  program = ["pwsh", "${path.module}/scripts/Get-SealedSecretCerts.ps1"]
+  program = ["pwsh", "${local.scripts_path}/Get-SealedSecretCerts.ps1"]
   query = {
     power_state = vsphere_virtual_machine.kubernetes_node.power_state
     ip_address  = vsphere_virtual_machine.kubernetes_node.default_ip_address
@@ -15,7 +15,7 @@ resource "local_file" "flux_sealed_secrets_cert_crt" {
   count          = var.k8s_master_node && var.flux_install ? 1 : 0
   depends_on     = [vsphere_virtual_machine.kubernetes_node, local_sensitive_file.kube_config, data.external.flux_sealed_secrets_cert_crt]
   content_base64 = data.external.flux_sealed_secrets_cert_crt[0].result.content
-  filename       = "${path.module}/sealed_secrets/${lower(var.k8s_cluster_name)}.crt"
+  filename       = "${local.sealed_secrets_path}/${lower(var.k8s_cluster_name)}.crt"
 }
 
 resource "null_resource" "backup_flux_sealed_secrets_certs" {
@@ -23,7 +23,7 @@ resource "null_resource" "backup_flux_sealed_secrets_certs" {
   depends_on = [vsphere_virtual_machine.kubernetes_node, local_sensitive_file.kube_config]
   triggers = {
     file        = local.flux_sealed_secrets_backup_file
-    kube_config = "${path.module}/kube_config/${lower(var.k8s_cluster_name)}.conf"
+    kube_config = local.kube_config_file
   }
   provisioner "local-exec" {
     when        = destroy
