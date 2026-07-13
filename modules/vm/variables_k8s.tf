@@ -10,6 +10,11 @@ variable "ssh_key_file" {
   sensitive = true
 }
 
+variable "output_path" {
+  type = string
+  default = "./cluster_files"
+}
+
 variable "script_version" {
   type = string
 }
