@@ -52,6 +52,8 @@ module "kubernetes_node_master" {
     vsphere_tag.k8s_zone[each.value.vmware_cpi_zone].id
   ]
   script_version                      = each.value.script_version
+  ssh_username                        = var.ssh_username
+  ssh_key_file                        = var.ssh_key_file
   k8s_version                         = each.value.k8s_version
   k8s_cluster_name                    = each.value.name
   k8s_master_node                     = true
@@ -99,6 +101,8 @@ module "kubernetes_node_worker" {
     vsphere_tag.k8s_zone[each.value.cluster.vmware_cpi_zone].id
   ]
   script_version                      = each.value.cluster.script_version
+  ssh_username                        = var.ssh_username
+  ssh_key_file                        = var.ssh_key_file
   k8s_cluster_name                    = each.value.cluster.name
   k8s_version                         = module.kubernetes_node_master[each.value.cluster.name].k8s_installed_version
   k8s_join_ip                         = module.kubernetes_node_master[each.value.cluster.name].vm_ip

@@ -28,6 +28,14 @@ variable "template_datastore" {
   type = string
 }
 
+variable "ssh_username" {
+  type    = string  
+}
+
+variable "ssh_key_file" {
+  type    = string
+}
+
 variable "kubernetes_clusters" {
   type = list(object({
     name                      = string

@@ -4,8 +4,8 @@ data "external" "flux_sealed_secrets_cert_crt" {
   query = {
     power_state = vsphere_virtual_machine.kubernetes_node.power_state
     ip_address  = vsphere_virtual_machine.kubernetes_node.default_ip_address
-    username    = local.ssh_username
-    keyfile     = local.ssh_key_file
+    username    = var.ssh_username
+    keyfile     = var.ssh_key_file
     cert_ext    = "crt"
   }
   depends_on = [vsphere_virtual_machine.kubernetes_node]

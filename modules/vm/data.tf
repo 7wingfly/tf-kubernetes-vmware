@@ -4,8 +4,8 @@ data "external" "k8s_join_command" {
   query = {
     power_state = vsphere_virtual_machine.kubernetes_node.power_state
     ip_address  = vsphere_virtual_machine.kubernetes_node.default_ip_address
-    username    = local.ssh_username
-    keyfile     = local.ssh_key_file
+    username    = var.ssh_username
+    keyfile     = var.ssh_key_file
   }
   depends_on = [vsphere_virtual_machine.kubernetes_node]
 }
@@ -16,8 +16,8 @@ data "external" "k8s_kube_config" {
   query = {
     power_state = vsphere_virtual_machine.kubernetes_node.power_state
     ip_address  = vsphere_virtual_machine.kubernetes_node.default_ip_address
-    username    = local.ssh_username
-    keyfile     = local.ssh_key_file
+    username    = var.ssh_username
+    keyfile     = var.ssh_key_file
   }
   depends_on = [vsphere_virtual_machine.kubernetes_node]
 }
@@ -28,8 +28,8 @@ data "external" "k8s_installed_version" {
   query = {
     power_state = vsphere_virtual_machine.kubernetes_node.power_state
     ip_address  = vsphere_virtual_machine.kubernetes_node.default_ip_address
-    username    = local.ssh_username
-    keyfile     = local.ssh_key_file
+    username    = var.ssh_username
+    keyfile     = var.ssh_key_file
   }
   depends_on = [vsphere_virtual_machine.kubernetes_node]
 }

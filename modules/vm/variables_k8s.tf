@@ -1,5 +1,15 @@
 # Init and k8s script variables
 
+variable "ssh_username" {
+  type      = string
+  sensitive = true
+}
+
+variable "ssh_key_file" {
+  type      = string
+  sensitive = true
+}
+
 variable "script_version" {
   type = string
 }
