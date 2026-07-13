@@ -11,7 +11,7 @@ data "external" "flux_sealed_secrets_cert_crt" {
   depends_on = [vsphere_virtual_machine.kubernetes_node]
 }
 
-resource "local_file" "flux_sealed_secrets_cert_crt" { 
+resource "local_file" "flux_sealed_secrets_cert_crt" {
   count          = var.k8s_master_node && var.flux_install ? 1 : 0
   depends_on     = [vsphere_virtual_machine.kubernetes_node, local_sensitive_file.kube_config, data.external.flux_sealed_secrets_cert_crt]
   content_base64 = data.external.flux_sealed_secrets_cert_crt[0].result.content

@@ -11,7 +11,7 @@ variable "ssh_key_file" {
 }
 
 variable "output_path" {
-  type = string
+  type    = string
   default = "./cluster_files"
 }
 

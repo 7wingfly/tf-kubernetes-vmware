@@ -29,11 +29,11 @@ variable "template_datastore" {
 }
 
 variable "ssh_username" {
-  type    = string  
+  type = string
 }
 
 variable "ssh_key_file" {
-  type    = string
+  type = string
 }
 
 variable "kubernetes_clusters" {
