@@ -2,7 +2,7 @@
 
 ## Overview
 
-This Terraform project creates Virtual Machines in vSphere environment, then uses the [AutoK8s](https://github.com/7wingfly/autok8s) project to configure a Kubernetes cluster. 
+This Terraform project creates Virtual Machines in a VMWare vCenter environment, then uses [AutoK8s](https://github.com/7wingfly/autok8s) to install a Kubernetes cluster on them. 
 
 ## Prerequisites
 
