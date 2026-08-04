@@ -48,6 +48,7 @@ variable "kubernetes_clusters" {
     worker_node_memory        = optional(number, 8192)
     lb_ip_range               = string
     cni                       = string
+    load_balancer             = optional(string, "metallb")
     script_version            = optional(string, "1.2")
     k8s_version               = optional(string, "latest")
     k8s_install_git_branch    = optional(string, "main")

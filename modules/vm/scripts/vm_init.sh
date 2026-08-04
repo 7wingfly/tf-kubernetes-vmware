@@ -132,8 +132,9 @@ if [ "$phase" = "postcustomization" ]; then
     /tmp/install_k8s.sh \
       --k8s-version ${k8s_version} \
       --k8s-cluster-name ${k8s_cluster_name} \
-      --k8s-load-balancer-ip-range ${k8s_lb_ip_range} \
       --k8s-cni ${k8s_cni} \
+      --k8s-load-balancer ${k8s_load_balancer} \
+      --k8s-load-balancer-ip-range ${k8s_load_balancer_ip_range} \
       --k8s-allow-master-node-schedule ${k8s_allow_master_schedule} \
       --k8s-cloud-provider "$cloud_provider" \
       --nfs-default-storage-class true \

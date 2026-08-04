@@ -56,10 +56,11 @@ resource "vsphere_virtual_machine" "kubernetes_node" {
           k8s_vmware_cpi_zone_tag             = var.k8s_vmware_cpi_zone_tag
 
           # Master node vars
-          k8s_allow_master_schedule = var.k8s_allow_master_schedule
-          k8s_cluster_name          = lower(var.k8s_cluster_name)
-          k8s_lb_ip_range           = var.k8s_lb_ip_range
-          k8s_cni                   = var.k8s_cni
+          k8s_allow_master_schedule  = var.k8s_allow_master_schedule
+          k8s_cluster_name           = lower(var.k8s_cluster_name)
+          k8s_cni                    = var.k8s_cni
+          k8s_load_balancer          = var.k8s_load_balancer
+          k8s_load_balancer_ip_range = var.k8s_load_balancer_ip_range
 
           # Worker node vars
           k8s_join_ip        = var.k8s_join_ip

@@ -50,7 +50,20 @@ variable "k8s_cluster_name" {
   default = ""
 }
 
-variable "k8s_lb_ip_range" {
+variable "k8s_load_balancer" {
+  type    = string
+  default = "metallb"
+  validation {
+    condition     = can(regex("^(cilium|metallb|none)$", var.k8s_load_balancer))
+    error_message = "Supported load balancers are 'cilium', 'metallb', or 'none'."
+  }
+  validation {
+    condition     = var.k8s_load_balancer != "cilium" || var.k8s_cni == "cilium"
+    error_message = "Cilium load balancer requires Cilium CNI to be installed."
+  }
+}
+
+variable "k8s_load_balancer_ip_range" {
   type    = string
   default = ""
 }

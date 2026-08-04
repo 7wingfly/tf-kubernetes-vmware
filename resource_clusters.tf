@@ -57,7 +57,8 @@ module "kubernetes_node_master" {
   k8s_version                         = each.value.k8s_version
   k8s_cluster_name                    = each.value.name
   k8s_master_node                     = true
-  k8s_lb_ip_range                     = each.value.lb_ip_range
+  k8s_load_balancer                   = each.value.load_balancer
+  k8s_load_balancer_ip_range          = each.value.lb_ip_range
   k8s_cni                             = each.value.cni
   k8s_install_git_branch              = each.value.k8s_install_git_branch
   k8s_allow_master_schedule           = each.value.worker_nodes == 0
