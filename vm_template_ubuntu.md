@@ -42,7 +42,7 @@ resource "vsphere_virtual_machine" "template_ubuntu_24_04" {
 
 Create the VM and then run through the OS installation wizard. Choose the username carefully, the hostname doesn't matter so much as it will be changed to reflect the names of the VMs in vCenter.
 
-The resource `name` property here should match the `name` property of the data block `vsphere_virtual_machine.template_ubuntu_24_04` which is used to get the `uuid` of this template VM.
+The resource `name` property here should match the `name` property of the data block `vsphere_virtual_machine.template_ubuntu_24_04` which is used to get the `uuid` of this template VM. See: [data.tf](./data.tf).
 
 ## Post OS Install
 
@@ -89,7 +89,7 @@ network:
 ...
 EOL
 ```
-## Pre VM cloning
+## Pre VM Cloning
 
 Once you've finished installing tools and adding configuration on the template VM, you can use the below script to prep it for being cloned before shutting it down.
 
