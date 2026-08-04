@@ -28,6 +28,15 @@ You will also need to provide the following in local config:
 - vCenter credentials to pass into the Kubernetes CPI/CSI drivers for use within the cluster.
 - A private key that can be used for SSH into the VMs
 
+You will need the following tools installed on your local machine:
+
+- Terraform v1.15.8 or higher.
+- PowerShell Core 7 or above
+- SSH client
+- kubectl
+- kubeseal (optional)
+- flux CLI (optional)
+
 Optionally if you want to use Flux you will need to provide:
 
 - The name of a GitHub repo to bootstrap Flux into
