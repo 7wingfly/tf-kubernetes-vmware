@@ -5,8 +5,8 @@ terraform {
       version = "~> 3.0"
     }
     windns = {
-      source  = "nrkno/windns"
-      version = "1.0.5"
+      source  = "portofportland/windns"
+      version = ">= 0.5.3"
     }
   }
 }
@@ -24,9 +24,10 @@ provider "vsphere" {
 }
 
 # Depends on OpenSSH server on DC and client locally
+# Also requires running Terraform from PowerShell (not pwsh)
 provider "windns" {
-  ssh_username = var.terraform_username
-  ssh_password = var.terraform_password
-  ssh_hostname = var.win_dns_server
-  dns_server   = var.win_dns_server
+  username = var.terraform_username
+  password = var.terraform_password
+  server   = var.win_dns_server
+  usessl   = true
 }

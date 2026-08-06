@@ -109,12 +109,13 @@ resource "terraform_data" "k8s_cni" {
   }
 }
 
-resource "windns_record" "dns_record" {
+resource "windns" "dns_record" {
   depends_on = [vsphere_virtual_machine.kubernetes_node]
-  type       = "A"
-  zone_name  = "${var.domain}."
-  name       = lower(var.name)
-  records    = [vsphere_virtual_machine.kubernetes_node.default_ip_address == null ? "0.0.0.0" : vsphere_virtual_machine.kubernetes_node.default_ip_address]
+  count       = vsphere_virtual_machine.kubernetes_node.default_ip_address != null ? 1 : 0
+  record_name = lower(var.name)
+  record_type = "A"
+  zone_name   = var.domain
+  ipv4address = vsphere_virtual_machine.kubernetes_node.default_ip_address
 }
 
 resource "null_resource" "drain_node" {

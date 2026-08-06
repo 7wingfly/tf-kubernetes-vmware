@@ -1,8 +1,8 @@
 terraform {
   required_providers {
     windns = {
-      source  = "nrkno/windns"
-      version = "1.0.5"
+      source  = "portofportland/windns"
+      version = ">= 0.5.3"
     }
   }
 }
