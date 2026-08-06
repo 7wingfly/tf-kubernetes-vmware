@@ -61,6 +61,7 @@ variable "kubernetes_clusters" {
     vmware_cpi_region         = optional(string, "St.Neots")
     vmware_cpi_zone           = optional(string, "Library")
     vmware_datastore          = optional(string, "SRV-ESXi05:DS1")
+    dns_domains               = optional(list(string), ["jitty.io"])
   }))
 }
 

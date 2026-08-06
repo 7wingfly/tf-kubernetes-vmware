@@ -10,4 +10,14 @@ locals {
   ])
 
   template_map = {}
+  app_domains = flatten([
+    for c in var.kubernetes_clusters : [
+      for domain in c.dns_domains : {
+        cluster_name = c.name
+        zone_name    = domain
+        name         = "*.${lower(c.name)}"
+        ip           = split("-", c.lb_ip_range)[0]
+      }      
+    ]
+  ])
 }

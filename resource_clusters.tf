@@ -120,3 +120,10 @@ module "kubernetes_node_worker" {
   k8s_vmware_cpi_region_tag           = each.value.cluster.vmware_cpi_region
   k8s_vmware_cpi_zone_tag             = each.value.cluster.vmware_cpi_zone
 }
+resource "windns" "wc_gateway" {
+  for_each = { for entry in local.app_domains : lower("${entry.cluster_name}-${entry.zone_name}") => entry }
+  record_name = each.value.name
+  record_type = "A"
+  zone_name   = each.value.zone_name
+  ipv4address = each.value.ip
+}
