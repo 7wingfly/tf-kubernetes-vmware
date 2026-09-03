@@ -30,7 +30,7 @@ module "kubernetes_node_master" {
   num_cores_per_socket = each.value.master_node_cores_per_cpu
   resource_pool_id     = vsphere_vapp_container.vapp_kubernetes[each.key].id
   datastore_id         = data.vsphere_datastore.datastore[each.key].id
-  host_system_id       = data.vsphere_host.host.id
+  host_system_id       = data.vsphere_host.host[each.key].id
   network_id           = data.vsphere_network.network.id
   template_uuid        = try(local.template_map[each.key], data.vsphere_virtual_machine.template_ubuntu_24_04.id)
   disks = [
@@ -51,6 +51,8 @@ module "kubernetes_node_master" {
     vsphere_tag.k8s_region[each.value.vmware_cpi_region].id,
     vsphere_tag.k8s_zone[each.value.vmware_cpi_zone].id
   ]
+  primary_ip_address                  = each.value.master_ip
+  additional_ip_addresses             = each.value.master_additional_ips
   script_version                      = each.value.script_version
   ssh_username                        = var.ssh_username
   ssh_key_file                        = var.ssh_key_file
@@ -60,6 +62,7 @@ module "kubernetes_node_master" {
   k8s_load_balancer                   = each.value.load_balancer
   k8s_load_balancer_ip_range          = each.value.lb_ip_range
   k8s_cni                             = each.value.cni
+  k8s_cni_options                     = each.value.cni_options
   k8s_install_git_branch              = each.value.k8s_install_git_branch
   k8s_allow_master_schedule           = each.value.worker_nodes == 0
   k8s_vmware_csi_install              = each.value.vmware_csi_install
@@ -91,7 +94,7 @@ module "kubernetes_node_worker" {
   num_cores_per_socket = each.value.cluster.worker_node_cores_per_cpu
   resource_pool_id     = vsphere_vapp_container.vapp_kubernetes[each.value.cluster.name].id
   datastore_id         = data.vsphere_datastore.datastore[each.value.cluster.name].id
-  host_system_id       = data.vsphere_host.host.id
+  host_system_id       = data.vsphere_host.host[each.value.cluster.name].id
   network_id           = data.vsphere_network.network.id
   template_uuid        = try(local.template_map[each.value.cluster.name], data.vsphere_virtual_machine.template_ubuntu_24_04.id)
   tags = [
@@ -121,7 +124,7 @@ module "kubernetes_node_worker" {
   k8s_vmware_cpi_zone_tag             = each.value.cluster.vmware_cpi_zone
 }
 resource "windns" "wc_gateway" {
-  for_each = { for entry in local.app_domains : lower("${entry.cluster_name}-${entry.zone_name}") => entry }
+  for_each    = { for entry in local.app_domains : lower("${entry.cluster_name}-${entry.zone_name}") => entry }
   record_name = each.value.name
   record_type = "A"
   zone_name   = each.value.zone_name

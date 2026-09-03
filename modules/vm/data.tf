@@ -3,7 +3,7 @@ data "external" "k8s_join_command" {
   program = ["pwsh", "${local.scripts_path}/Get-KubeJoinCommand.ps1"]
   query = {
     power_state = vsphere_virtual_machine.kubernetes_node.power_state
-    ip_address  = vsphere_virtual_machine.kubernetes_node.default_ip_address
+    ip_address  = var.primary_ip_address != null ? var.primary_ip_address : vsphere_virtual_machine.kubernetes_node.default_ip_address
     username    = var.ssh_username
     keyfile     = var.ssh_key_file
   }
@@ -15,7 +15,7 @@ data "external" "k8s_kube_config" {
   program = ["pwsh", "${local.scripts_path}/Get-KubeConfig.ps1"]
   query = {
     power_state = vsphere_virtual_machine.kubernetes_node.power_state
-    ip_address  = vsphere_virtual_machine.kubernetes_node.default_ip_address
+    ip_address  = var.primary_ip_address != null ? var.primary_ip_address : vsphere_virtual_machine.kubernetes_node.default_ip_address
     username    = var.ssh_username
     keyfile     = var.ssh_key_file
   }
@@ -27,7 +27,7 @@ data "external" "k8s_installed_version" {
   program = ["pwsh", "${local.scripts_path}/Get-KubeVersion.ps1"]
   query = {
     power_state = vsphere_virtual_machine.kubernetes_node.power_state
-    ip_address  = vsphere_virtual_machine.kubernetes_node.default_ip_address
+    ip_address  = var.primary_ip_address != null ? var.primary_ip_address : vsphere_virtual_machine.kubernetes_node.default_ip_address
     username    = var.ssh_username
     keyfile     = var.ssh_key_file
   }

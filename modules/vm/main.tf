@@ -44,6 +44,12 @@ resource "vsphere_virtual_machine" "kubernetes_node" {
           k8s_role       = var.k8s_master_node ? "master" : "worker"
           k8s_version    = var.k8s_version
 
+          # IP address vars
+          primary_ip_address      = var.primary_ip_address
+          additional_ip_addresses = length(var.additional_ip_addresses) > 0 ? join(",", var.additional_ip_addresses) : ""
+          ip_cidr                 = var.ip_cidr
+          dns_search_domain       = var.domain
+
           # VMware CPI/CSI vars
           k8s_vmware_csi_install              = var.k8s_vmware_csi_install
           k8s_vmware_cpi_install              = var.k8s_vmware_cpi_install
@@ -59,6 +65,7 @@ resource "vsphere_virtual_machine" "kubernetes_node" {
           k8s_allow_master_schedule  = var.k8s_allow_master_schedule
           k8s_cluster_name           = lower(var.k8s_cluster_name)
           k8s_cni                    = var.k8s_cni
+          k8s_cni_options            = var.k8s_cni_options
           k8s_load_balancer          = var.k8s_load_balancer
           k8s_load_balancer_ip_range = var.k8s_load_balancer_ip_range
 
@@ -110,12 +117,11 @@ resource "terraform_data" "k8s_cni" {
 }
 
 resource "windns" "dns_record" {
-  depends_on = [vsphere_virtual_machine.kubernetes_node]
-  count       = vsphere_virtual_machine.kubernetes_node.default_ip_address != null ? 1 : 0
+  depends_on  = [vsphere_virtual_machine.kubernetes_node]
   record_name = lower(var.name)
   record_type = "A"
   zone_name   = var.domain
-  ipv4address = vsphere_virtual_machine.kubernetes_node.default_ip_address
+  ipv4address = var.primary_ip_address != "" ? var.primary_ip_address : (vsphere_virtual_machine.kubernetes_node.default_ip_address != "" ? vsphere_virtual_machine.kubernetes_node.default_ip_address : "0.0.0.0")
 }
 
 resource "null_resource" "drain_node" {

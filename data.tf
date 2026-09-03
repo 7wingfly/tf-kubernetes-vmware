@@ -2,11 +2,6 @@ data "vsphere_datacenter" "datacenter" {
   name = "Datacenter"
 }
 
-data "vsphere_datastore" "template_datastore" {
-  name          = var.template_datastore
-  datacenter_id = data.vsphere_datacenter.datacenter.id
-}
-
 data "vsphere_datastore" "datastore" {
   for_each      = { for c in var.kubernetes_clusters : c.name => c }
   name          = each.value.vmware_datastore
@@ -14,7 +9,8 @@ data "vsphere_datastore" "datastore" {
 }
 
 data "vsphere_host" "host" {
-  name          = var.esxi_hostname
+  for_each      = { for c in var.kubernetes_clusters : c.name => c }
+  name          = each.value.vmware_host
   datacenter_id = data.vsphere_datacenter.datacenter.id
 }
 

@@ -77,6 +77,11 @@ variable "k8s_cni" {
   }
 }
 
+variable "k8s_cni_options" {
+  type    = string
+  default = ""
+}
+
 variable "k8s_allow_master_schedule" {
   type    = bool
   default = false

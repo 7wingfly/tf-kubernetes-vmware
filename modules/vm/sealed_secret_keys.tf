@@ -41,6 +41,6 @@ resource "null_resource" "backup_flux_sealed_secrets_certs" {
 }
 
 data "local_sensitive_file" "flux_sealed_secrets_cert_backup" {
-  count    = fileexists(local.flux_sealed_secrets_backup_file) ? 1 : 0
+  count    = fileexists(local.flux_sealed_secrets_backup_file) && var.k8s_master_node ? 1 : 0
   filename = local.flux_sealed_secrets_backup_file
 }

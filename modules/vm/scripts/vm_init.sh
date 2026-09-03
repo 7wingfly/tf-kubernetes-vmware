@@ -67,6 +67,7 @@ if [ "$phase" = "precustomization" ]; then
     fi
 
     log "Disk configuration complete."
+    log "Deferring network configuration to postcustomization"
   fi
 
   # If timesync is disabled, the guest clock can be stale/behind at early boot and only gets corrected once NTP
@@ -87,6 +88,64 @@ if [ "$phase" = "postcustomization" ]; then
     log "Kubernetes version is set to 'Unknown'. If this is a worker node, the master node may not be available or powered on. Exiting postcustomization script."
     exit 1
   fi
+
+  if [ "${k8s_role}" = "master" ]; then    
+    log "Starting network configuration for static IP addresses (postcustomization)."
+
+    IFS=',' read -r -a ip_addresses_array <<< "${primary_ip_address},${additional_ip_addresses}"
+
+    cidr_list=""
+    for ip in "$${ip_addresses_array[@]}"; do
+      cidr_list+="$${ip}/${ip_cidr}, "
+    done
+    cidr_list="$${cidr_list%, }"   # trim trailing ", "
+
+    cat <<EOF > /etc/netplan/01-netcfg.yaml
+network:
+  version: 2
+  ethernets:
+    ens33:
+      dhcp4: false
+      dhcp6: false
+      mtu: 9000
+      addresses: [$${cidr_list}]
+      routes:
+        - to: default
+          via: 192.168.0.1
+      nameservers:
+        search: [$${dns_search_domain}]
+        addresses: [192.168.0.30, 192.168.0.31, 1.1.1.1]
+      accept-ra: false
+
+EOF
+
+    log "Netplan configuration written to /etc/netplan/01-netcfg.yaml"
+    
+    netplan generate >> "$logPath" 2>&1 || true
+    netplan apply >> "$logPath" 2>&1 || true
+
+    log "Ran netplan generate/apply"
+
+    log "Removing DHCP-assigned IPv4 addresses on ens33 if present"
+    for addr in $(ip -4 addr show dev ens33 | awk '/dynamic/ {print $2}'); do
+      if [ -n "$addr" ]; then
+        ip addr del "$addr" dev ens33 >/dev/null 2>&1 || true
+        log "Removed DHCP address $addr from ens33"
+      fi
+    done
+  fi
+  
+  log "Flushing IPv6 addresses on ens33 and disabling IPv6 via sysctl"
+  ip -6 addr flush dev ens33 >/dev/null 2>&1 || true
+
+  cat > /etc/sysctl.d/99-disable-ipv6.conf <<SYSCTL
+net.ipv6.conf.all.disable_ipv6 = 1
+net.ipv6.conf.default.disable_ipv6 = 1
+net.ipv6.conf.ens33.disable_ipv6 = 1
+SYSCTL
+
+  sysctl --system >> "$logPath" 2>&1 || true
+  log "IPv6 disabled (persisted in /etc/sysctl.d/99-disable-ipv6.conf)"
 
   log "Getting network status:"
   networkctl status >> "$logPath" 2>&1 || true
@@ -133,6 +192,7 @@ if [ "$phase" = "postcustomization" ]; then
       --k8s-version ${k8s_version} \
       --k8s-cluster-name ${k8s_cluster_name} \
       --k8s-cni ${k8s_cni} \
+      --k8s-cni-options "${k8s_cni_options}" \
       --k8s-load-balancer ${k8s_load_balancer} \
       --k8s-load-balancer-ip-range ${k8s_load_balancer_ip_range} \
       --k8s-allow-master-node-schedule ${k8s_allow_master_schedule} \
