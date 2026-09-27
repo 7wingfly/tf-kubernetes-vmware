@@ -7,9 +7,12 @@ resource "vsphere_virtual_machine" "kubernetes_node" {
   memory               = var.memory
   num_cpus             = var.num_cpus
   num_cores_per_socket = var.num_cores_per_socket
+  cpu_reservation      = var.cpu_reservation
+  memory_reservation   = var.memory_reservation
   host_system_id       = var.host_system_id
   enable_disk_uuid     = true
   enable_logging       = true
+  nested_hv_enabled    = true
   network_interface {
     network_id   = var.network_id
     adapter_type = "vmxnet3"

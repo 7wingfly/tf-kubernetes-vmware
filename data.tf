@@ -15,7 +15,8 @@ data "vsphere_host" "host" {
 }
 
 data "vsphere_resource_pool" "pool" {
-  name          = "${var.esxi_hostname}/Resources"
+  for_each      = { for c in var.kubernetes_clusters : c.name => c }
+  name          = "${each.value.vmware_host}/Resources"
   datacenter_id = data.vsphere_datacenter.datacenter.id
 }
 

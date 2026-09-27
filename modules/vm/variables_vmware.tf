@@ -35,6 +35,18 @@ variable "memory" {
   }
 }
 
+variable "cpu_reservation" {
+  type        = number
+  default     = 0
+  description = "Amount of CPU (MHz) guaranteed available to this VM. 0 means no reservation."
+}
+
+variable "memory_reservation" {
+  type        = number
+  default     = 0
+  description = "Amount of memory (MB) guaranteed available to this VM. 0 means no reservation."
+}
+
 variable "disks" {
   type = list(object({
     size             = number

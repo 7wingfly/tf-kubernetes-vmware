@@ -13,7 +13,9 @@ resource "vsphere_vapp_container" "vapp_kubernetes" {
   for_each                = { for c in var.kubernetes_clusters : c.name => c }
   name                    = "Kubernetes - ${each.key}"
   parent_folder_id        = vsphere_folder.folder_kubernetes[each.key].id
-  parent_resource_pool_id = data.vsphere_resource_pool.pool.id
+  parent_resource_pool_id = data.vsphere_resource_pool.pool[each.key].id
+  cpu_reservation         = local.cluster_reservations[each.key].vapp_cpu_mhz
+  memory_reservation      = local.cluster_reservations[each.key].vapp_memory_mb
   tags = [
     vsphere_tag.management.id,
     vsphere_tag.kubernetes_cluster[each.key].id
@@ -28,6 +30,8 @@ module "kubernetes_node_master" {
   memory               = each.value.master_node_memory
   num_cpus             = each.value.master_node_cpus
   num_cores_per_socket = each.value.master_node_cores_per_cpu
+  cpu_reservation      = local.cluster_reservations[each.key].master_cpu_mhz
+  memory_reservation   = local.cluster_reservations[each.key].master_memory_mb
   resource_pool_id     = vsphere_vapp_container.vapp_kubernetes[each.key].id
   datastore_id         = data.vsphere_datastore.datastore[each.key].id
   host_system_id       = data.vsphere_host.host[each.key].id
@@ -92,6 +96,8 @@ module "kubernetes_node_worker" {
   memory               = each.value.cluster.worker_node_memory
   num_cpus             = each.value.cluster.worker_node_cpus
   num_cores_per_socket = each.value.cluster.worker_node_cores_per_cpu
+  cpu_reservation      = local.cluster_reservations[each.value.cluster.name].worker_cpu_mhz
+  memory_reservation   = local.cluster_reservations[each.value.cluster.name].worker_memory_mb
   resource_pool_id     = vsphere_vapp_container.vapp_kubernetes[each.value.cluster.name].id
   datastore_id         = data.vsphere_datastore.datastore[each.value.cluster.name].id
   host_system_id       = data.vsphere_host.host[each.value.cluster.name].id
