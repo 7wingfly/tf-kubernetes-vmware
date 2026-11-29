@@ -7,9 +7,19 @@ The CPU, memory and disks configuration defined here will be overridden by the c
 Make sure the Ubuntu ISO file is uploaded to the chosen datastore and at the path referenced below under `cdrom`.
 
 ```hcl
+data "vsphere_datastore" "template_datastore" {
+  name          = var.template_datastore
+  datacenter_id = data.vsphere_datacenter.datacenter.id
+}
+
+data "vsphere_resource_pool" "template_pool" {
+  name          = "${var.template_esxi_hostname}/Resources"
+  datacenter_id = data.vsphere_datacenter.datacenter.id
+}
+
 resource "vsphere_virtual_machine" "template_ubuntu_24_04" {  
   name                 = "template-ubuntu-24-04"
-  resource_pool_id     = data.vsphere_resource_pool.pool.id
+  resource_pool_id     = data.vsphere_resource_pool.template_pool.id
   datastore_id         = data.vsphere_datastore.template_datastore.id
   folder               = "/Non-Production/Templates"
   firmware             = "efi"
