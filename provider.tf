@@ -24,7 +24,9 @@ provider "vsphere" {
 }
 
 # Depends on OpenSSH server on DC and client locally
-# Also requires running Terraform from PowerShell (not pwsh)
+# Also requires running Terraform from PowerShell Desktop (not pwsh)
+# or run the following command in PowerShell Core:
+# $env:PSModulePath = [Environment]::GetEnvironmentVariable('PSModulePath','Machine')
 provider "windns" {
   username = var.terraform_username
   password = var.terraform_password
