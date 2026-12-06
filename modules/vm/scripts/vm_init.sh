@@ -242,6 +242,86 @@ SYSCTL
       log "Restarting Sealed-Secrets Deployment ..."
       kubectl rollout restart deployment sealed-secrets-controller -n flux-system >> "$logPath" 2>&1
     fi
+
+    if [ "${azure_arc_connected}" = true ]; then
+      log "Connecting Kubernetes cluster to Azure Arc."
+      export KUBECONFIG=/etc/kubernetes/admin.conf
+
+      if ! command -v az &> /dev/null; then
+        log "Installing Azure CLI."
+        curl -sL https://aka.ms/InstallAzureCLIDeb | bash >> "$logPath" 2>&1
+      else
+        log "Azure CLI is already installed."
+      fi
+
+      log "Logging in to Azure CLI using service principal."
+      az login --service-principal \
+        -u "${azure_arc_client_id}" \
+        -p "${azure_arc_client_secret}" \
+        --tenant "${azure_arc_tenant_id}" \
+        --subscription "${azure_arc_subscription_id}" >> "$logPath" 2>&1
+
+      if [ $? -ne 0 ]; then
+        log "Azure CLI login failed. Exiting."
+        exit 1
+      fi
+
+      trap 'az logout >/dev/null 2>&1' EXIT
+
+      log "Adding Azure Arc extension"  
+      az extension add --name connectedk8s --upgrade --yes >> "$logPath" 2>&1
+
+      export arc_cluster_name="vmware-${k8s_cluster_name}-k8s"
+      log "Connecting cluster to Azure Arc with name: $arc_cluster_name, resource group: ${azure_arc_resource_group}"      
+      az connectedk8s connect \
+        --yes \
+        --name $arc_cluster_name \
+        --resource-group ${azure_arc_resource_group} \
+        --location ${azure_arc_location} \
+        --subscription ${azure_arc_subscription_id} \
+        --enable-oidc-issuer \
+        --enable-workload-identity \
+        --infrastructure vsphere \
+        --onboarding-timeout 1200 >> "$logPath" 2>&1
+
+      if [ $? -ne 0 ]; then
+        log "Failed to connect cluster to Azure Arc. Exiting."
+        exit 1
+      fi
+
+      log "Enabling Azure Arc features: cluster-connect and azure-rbac"
+      az connectedk8s enable-features \
+        --name $arc_cluster_name \
+        --resource-group ${azure_arc_resource_group} \
+        --features cluster-connect azure-rbac >> "$logPath" 2>&1 || log "WARNING: Failed to enable Azure Arc features."
+
+      if [ "${azure_arc_keyvault_csi}" = true ]; then
+        log "Installing Azure Key Vault Secrets Provider extension."
+        az extension add --name k8s-extension --upgrade --yes >> "$logPath" 2>&1
+        az k8s-extension create --name akvsecretsprovider \
+          --extension-type Microsoft.AzureKeyVaultSecretsProvider \
+          --cluster-name "$arc_cluster_name" \
+          --cluster-type connectedClusters \
+          --resource-group "${azure_arc_resource_group}" \
+          --configuration-settings secrets-store-csi-driver.enableSecretRotation=true \
+                                    secrets-store-csi-driver.rotationPollInterval=2m \
+                                    secrets-store-csi-driver.syncSecret.enabled=true \
+          >> "$logPath" 2>&1 \
+          || log "WARNING: Key Vault Secrets Provider extension install failed."
+      fi
+
+      log "Adding Azure Arc OIDC issuer to kube-apiserver manifest for workload identity support."
+      export azure_oidc_issuer_url=$(az connectedk8s show \
+        --name $arc_cluster_name \
+        --resource-group ${azure_arc_resource_group} \
+        --query "oidcIssuerProfile.issuerUrl" -o tsv 2>> "$logPath")        
+      if [[ -n "$azure_oidc_issuer_url" ]]; then
+        sed -i "s|^\(\s*\)- --service-account-issuer=https://kubernetes.default.svc.cluster.local|\1- --service-account-issuer=$azure_oidc_issuer_url\n\1- --service-account-issuer=https://kubernetes.default.svc.cluster.local|" /etc/kubernetes/manifests/kube-apiserver.yaml
+        log "Added OIDC issuer $azure_oidc_issuer_url to kube-apiserver."
+      else
+        log "Failed to retrieve OIDC issuer URL."
+      fi
+    fi
   else    
     /tmp/install_k8s.sh \
       --k8s-version ${k8s_version} \

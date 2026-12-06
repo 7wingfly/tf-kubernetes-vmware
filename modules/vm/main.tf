@@ -88,6 +88,16 @@ resource "vsphere_virtual_machine" "kubernetes_node" {
           flux_sealed_secrets_cert = (length(data.local_sensitive_file.flux_sealed_secrets_cert_backup)
             > 0 ? base64encode(data.local_sensitive_file.flux_sealed_secrets_cert_backup[0].content)
           : "")
+
+          # Azure Arc vars
+          azure_arc_connected       = var.azure_arc_connected
+          azure_arc_tenant_id       = var.azure_arc_tenant_id
+          azure_arc_client_id       = var.azure_arc_client_id
+          azure_arc_client_secret   = var.azure_arc_client_secret          
+          azure_arc_subscription_id = var.azure_arc_subscription_id
+          azure_arc_resource_group  = var.azure_arc_resource_group
+          azure_arc_location        = var.azure_arc_location
+          azure_arc_keyvault_csi    = var.azure_arc_keyvault_csi
         }) : var.script_text
       }
     }

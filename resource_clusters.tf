@@ -85,6 +85,14 @@ module "kubernetes_node_master" {
   flux_git_path                       = each.value.flux_git_path == null ? "clusters/${each.value.name}" : each.value.flux_git_path
   flux_git_https_username             = var.flux_git_https_username
   flux_git_https_password             = var.flux_git_https_password
+  azure_arc_connected                 = each.value.azure_arc_connected
+  azure_arc_tenant_id                 = var.azure_arc_tenant_id
+  azure_arc_client_id                 = var.azure_arc_client_id
+  azure_arc_client_secret             = var.azure_arc_client_secret
+  azure_arc_subscription_id           = each.value.azure_arc_subscription_id
+  azure_arc_resource_group            = each.value.azure_arc_resource_group
+  azure_arc_location                  = each.value.azure_arc_location  
+  azure_arc_keyvault_csi              = each.value.azure_arc_keyvault_csi
 }
 
 module "kubernetes_node_worker" {

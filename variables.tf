@@ -36,6 +36,25 @@ variable "ssh_key_file" {
   type = string
 }
 
+variable "azure_arc_tenant_id" {
+  type        = string
+  default     = ""
+  description = "Azure Arc tenant ID."
+}
+
+variable "azure_arc_client_id" {
+  type        = string
+  default     = ""
+  description = "Azure Arc client ID."
+}
+
+variable "azure_arc_client_secret" {
+  type        = string
+  default     = ""
+  description = "Azure Arc client secret."
+  sensitive   = true
+}
+
 variable "kubernetes_clusters" {
   type = list(object({
     name                      = string
@@ -68,6 +87,11 @@ variable "kubernetes_clusters" {
     vmware_host               = optional(string, "srv-esxi05.7wingfly.net")
     vmware_datastore          = optional(string, "SRV-ESXi05:DS1")
     dns_domains               = optional(list(string), ["jitty.io"])
+    azure_arc_connected       = optional(bool, false)
+    azure_arc_subscription_id = optional(string, "00000000-0000-0000-0000-000000000000") # 7wingfly
+    azure_arc_resource_group  = optional(string, "7wingfly")
+    azure_arc_location        = optional(string, "uksouth")
+    azure_arc_keyvault_csi    = optional(bool, true)
   }))
 }
 
