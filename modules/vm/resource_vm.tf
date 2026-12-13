@@ -28,10 +28,6 @@ resource "vsphere_virtual_machine" "kubernetes_node" {
       disk_mode        = disk.value.disk_mode
     }
   }
-  cdrom {
-    datastore_id = var.datastore_id
-    path         = "ISOs/ubuntu-24.04.2-live-server-amd64.iso"
-  }
   clone {
     template_uuid = var.template_uuid
     customize {
