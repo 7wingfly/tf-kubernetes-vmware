@@ -39,7 +39,7 @@ resource "vsphere_virtual_machine" "kubernetes_node" {
       linux_options {
         host_name = lower(var.name)
         domain    = var.domain
-        script_text = var.script_text == null ? templatefile("${path.module}/scripts/vm_init.sh", {
+        script_text = templatefile("${path.module}/scripts/vm_init.sh", {
           # All node vars
           script_version = var.script_version
           local_user     = var.ssh_username
@@ -98,7 +98,8 @@ resource "vsphere_virtual_machine" "kubernetes_node" {
           azure_arc_resource_group  = var.azure_arc_resource_group
           azure_arc_location        = var.azure_arc_location
           azure_arc_keyvault_csi    = var.azure_arc_keyvault_csi
-        }) : var.script_text
+          azure_arc_resource_name   = local.azure_arc_resource_name
+        })
       }
     }
   }
@@ -154,6 +155,40 @@ resource "null_resource" "drain_node" {
         kubectl drain ${self.triggers.node_name} --ignore-daemonsets --delete-emptydir-data --force --kubeconfig ${self.triggers.kube_config}
         kubectl delete node ${self.triggers.node_name} --kubeconfig ${self.triggers.kube_config}
       }      
+    EOT
+    on_failure  = continue
+  }
+}
+
+resource "null_resource" "azure_arc_cleanup" {
+  count      = var.k8s_master_node && var.azure_arc_connected ? 1 : 0
+  depends_on = [vsphere_virtual_machine.kubernetes_node, local_sensitive_file.kube_config]
+  triggers = {
+    cluster_name    = local.azure_arc_resource_name
+    subscription_id = var.azure_arc_subscription_id
+    resource_group  = var.azure_arc_resource_group
+    location        = var.azure_arc_location
+    tenant_id       = var.azure_arc_tenant_id
+    client_id       = var.azure_arc_client_id
+    client_secret   = var.azure_arc_client_secret
+    kube_config     = local.kube_config_file
+  }
+  provisioner "local-exec" {
+    when        = destroy
+    interpreter = ["pwsh", "-Command"]
+    command     = <<-EOT
+      kubectl delete pdb azure-wi-webhook-controller-manager --namespace arc-workload-identity --kubeconfig ${self.triggers.kube_config}
+      kubectl scale deployment --all --replicas=0 --namespace azure-arc --kubeconfig ${self.triggers.kube_config}
+      kubectl wait --for=delete pod --all --namespace azure-arc --timeout=120s --kubeconfig ${self.triggers.kube_config}
+      $tokenResponse = Invoke-RestMethod -Method Post -Uri ([Uri]::new("https://login.microsoftonline.com/${self.triggers.tenant_id}/oauth2/token")) -ContentType "application/x-www-form-urlencoded" -Body @{
+        grant_type    = "client_credentials"
+        client_id     = "${self.triggers.client_id}"
+        client_secret = "${self.triggers.client_secret}"
+        resource      = "https://management.azure.com/"
+      }
+      $accessToken = $tokenResponse.access_token
+      $arcResourceId = "/subscriptions/${self.triggers.subscription_id}/resourceGroups/${self.triggers.resource_group}/providers/Microsoft.Kubernetes/connectedClusters/${self.triggers.cluster_name}"
+      Invoke-RestMethod -Method Delete -Uri ([Uri]::new("https://management.azure.com$($arcResourceId)?api-version=2024-01-01")) -Headers @{ Authorization = "Bearer $accessToken" }
     EOT
     on_failure  = continue
   }

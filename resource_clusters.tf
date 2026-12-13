@@ -60,6 +60,7 @@ module "kubernetes_node_master" {
   script_version                      = each.value.script_version
   ssh_username                        = var.ssh_username
   ssh_key_file                        = var.ssh_key_file
+  k8s_output_path                     = var.output_path
   k8s_version                         = each.value.k8s_version
   k8s_cluster_name                    = each.value.name
   k8s_master_node                     = true
@@ -121,6 +122,7 @@ module "kubernetes_node_worker" {
   script_version                      = each.value.cluster.script_version
   ssh_username                        = var.ssh_username
   ssh_key_file                        = var.ssh_key_file
+  k8s_output_path                     = var.output_path
   k8s_cluster_name                    = each.value.cluster.name
   k8s_version                         = module.kubernetes_node_master[each.value.cluster.name].k8s_installed_version
   k8s_join_ip                         = module.kubernetes_node_master[each.value.cluster.name].vm_ip
@@ -144,4 +146,20 @@ resource "windns" "wc_gateway" {
   record_type = "A"
   zone_name   = each.value.zone_name
   ipv4address = each.value.ip
+}
+
+resource "null_resource" "cluster_pdb_cleanup" {
+  for_each   = { for c in var.kubernetes_clusters : c.name => c }
+  depends_on = [module.kubernetes_node_master, module.kubernetes_node_worker]
+
+  triggers = {
+    kube_config = "${var.output_path}/kube_config/${lower(each.key)}.conf"
+  }
+
+  provisioner "local-exec" {
+    when        = destroy
+    interpreter = ["pwsh", "-Command"]
+    command     = "kubectl delete pdb --all --all-namespaces --kubeconfig ${self.triggers.kube_config}"
+    on_failure  = continue
+  }
 }

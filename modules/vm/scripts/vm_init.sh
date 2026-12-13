@@ -270,12 +270,11 @@ SYSCTL
 
       log "Adding Azure Arc extension"  
       az extension add --name connectedk8s --upgrade --yes >> "$logPath" 2>&1
-
-      export arc_cluster_name="vmware-${k8s_cluster_name}-k8s"
-      log "Connecting cluster to Azure Arc with name: $arc_cluster_name, resource group: ${azure_arc_resource_group}"      
+      
+      log "Connecting cluster to Azure Arc with name: ${azure_arc_resource_name}, resource group: ${azure_arc_resource_group}"
       az connectedk8s connect \
         --yes \
-        --name $arc_cluster_name \
+        --name ${azure_arc_resource_name} \
         --resource-group ${azure_arc_resource_group} \
         --location ${azure_arc_location} \
         --subscription ${azure_arc_subscription_id} \
@@ -291,7 +290,7 @@ SYSCTL
 
       log "Enabling Azure Arc features: cluster-connect and azure-rbac"
       az connectedk8s enable-features \
-        --name $arc_cluster_name \
+        --name ${azure_arc_resource_name} \
         --resource-group ${azure_arc_resource_group} \
         --features cluster-connect azure-rbac >> "$logPath" 2>&1 || log "WARNING: Failed to enable Azure Arc features."
 
@@ -300,7 +299,7 @@ SYSCTL
         az extension add --name k8s-extension --upgrade --yes >> "$logPath" 2>&1
         az k8s-extension create --name akvsecretsprovider \
           --extension-type Microsoft.AzureKeyVaultSecretsProvider \
-          --cluster-name "$arc_cluster_name" \
+          --cluster-name "${azure_arc_resource_name}" \
           --cluster-type connectedClusters \
           --resource-group "${azure_arc_resource_group}" \
           --configuration-settings secrets-store-csi-driver.enableSecretRotation=true \
@@ -312,7 +311,7 @@ SYSCTL
 
       log "Adding Azure Arc OIDC issuer to kube-apiserver manifest for workload identity support."
       export azure_oidc_issuer_url=$(az connectedk8s show \
-        --name $arc_cluster_name \
+        --name ${azure_arc_resource_name} \
         --resource-group ${azure_arc_resource_group} \
         --query "oidcIssuerProfile.issuerUrl" -o tsv 2>> "$logPath")        
       if [[ -n "$azure_oidc_issuer_url" ]]; then

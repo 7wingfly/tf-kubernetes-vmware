@@ -10,9 +10,8 @@ variable "ssh_key_file" {
   sensitive = true
 }
 
-variable "output_path" {
-  type    = string
-  default = "./cluster_files"
+variable "k8s_output_path" {
+  type = string
 }
 
 variable "script_version" {
@@ -26,11 +25,6 @@ variable "k8s_version" {
     condition     = can(regex("^(latest|Unknown|[0-9]{1,2}(\\.[0-9]{1,2}){1,2})$", var.k8s_version))
     error_message = "Kubernetes version must be 'latest', 'Unknown', or in the format 'X.Y.Z', e.g. '1.34.1'."
   }
-}
-
-variable "script_text" {
-  type    = string
-  default = null
 }
 
 variable "k8s_install_git_branch" {

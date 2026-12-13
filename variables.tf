@@ -36,6 +36,11 @@ variable "ssh_key_file" {
   type = string
 }
 
+variable "output_path" {
+  type    = string
+  default = "./cluster_files"
+}
+
 variable "azure_arc_tenant_id" {
   type        = string
   default     = ""
