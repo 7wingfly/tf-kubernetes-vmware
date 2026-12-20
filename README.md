@@ -6,6 +6,8 @@ This Terraform project creates Virtual Machines in a VMware vCenter environment,
 
 Any number of clusters can be defined in a single list variable, so adding, scaling, rebuilding or removing a cluster is a matter of editing `terraform.tfvars` and running `terraform apply`.
 
+I built this project for my personal home lab and have made it public as it may be useful for others building K8s clusters in VMware. It's designed around my setup, so you may have to adapt parts of it to suit your own.
+
 ## Features
 
 **Clusters and nodes**
@@ -55,7 +57,15 @@ In order to use this project you will need the following:
   - VMware Tools installed
   - SSH enabled with your public key authorized in `/home/<user>/.ssh/authorized_keys`.
 - A DHCP server on the VM network. Worker nodes use DHCP, and master nodes use it at first boot before switching to their static IP.
-- A Windows DNS server with SSH enabled. (If you do not want to use Windows DNS, remove `./modules/vm/resource_dns.tf`, the `windns` resource in `./resource_clusters.tf`, and the `windns` provider from `./provider.tf` and `./modules/vm/provider.tf`)
+- A Windows DNS server with SSH enabled (optional). 
+
+> [!TIP] If you don't use Windows DNS, remove the following. Each one is marked with a comment, so you can find them all by searching the project for `don't use Windows DNS`:
+>  - The file `./modules/vm/resource_dns.tf`
+>  - The `windns` provider from `./provider.tf` (two places) and `./modules/vm/provider.tf`
+>  - The `windns` resource in `./resource_clusters.tf`
+>  - The `win_dns_server` and `dns_wildcard_domains` variables, and the `dns_domains` cluster attribute, in `./variables.tf`
+>  - The `dns_domains` line and the `app_domains` block in `./locals.tf`
+>  - The Windows DNS settings in your `terraform.tfvars`
 
 For more info on creating and configuring the VM template, see [vm_template_ubuntu.md](./vm_template_ubuntu.md).
 
@@ -110,6 +120,12 @@ If you want to connect to Azure Arc you will need:
    ```powershell
    kubectl get nodes --kubeconfig ./cluster_files/kube_config/<cluster>.conf
    ```
+
+### What to expect after `terraform apply`
+
+- **The cluster will still be building when Terraform finishes.** Terraform only waits until the master is far enough along to provide the kubeconfig and join command. Worker nodes, Flux, the vSphere drivers and Azure Arc may take several more minutes. To follow the progress, run `tail -f /var/log/k8s_vm_init.log` on a node, or watch the nodes become `Ready` with `kubectl get nodes -w`.
+- **If you use Flux and Sealed Secrets, run `terraform apply` a second time.** Sealed Secrets isn't installed yet during the first run, so its public cert can't be extracted. Until then, `./cluster_files/sealed_secrets/<cluster>.crt` contains an "Unavailable" message instead of a cert. Once the Sealed Secrets controller is running, apply again to fetch it.
+- **Terraform will occasionally report additional IPs on the nodes.** Once the CNI is running, VMware Tools also reports its internal addresses (e.g. `10.244.x.x`), so a plan may show that `guest_ip_addresses` has changed outside of Terraform. This is expected and doesn't change the VMs.
 
 ### State
 

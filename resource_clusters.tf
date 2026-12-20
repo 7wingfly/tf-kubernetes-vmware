@@ -26,7 +26,7 @@ module "kubernetes_node_master" {
   for_each             = local.clusters_by_name
   source               = "./modules/vm"
   name                 = "SRV-K8S-${upper(each.key)}-MASTER"
-  domain               = var.win_dns_domain
+  domain               = var.dns_domain
   memory               = each.value.master_node_memory
   num_cpus             = each.value.master_node_cpus
   num_cores_per_socket = each.value.master_node_cores_per_cpu
@@ -105,7 +105,7 @@ module "kubernetes_node_worker" {
   depends_on           = [module.kubernetes_node_master]
   source               = "./modules/vm"
   name                 = each.value.vm_name
-  domain               = var.win_dns_domain
+  domain               = var.dns_domain
   memory               = each.value.cluster.worker_node_memory
   num_cpus             = each.value.cluster.worker_node_cpus
   num_cores_per_socket = each.value.cluster.worker_node_cores_per_cpu
@@ -144,6 +144,7 @@ module "kubernetes_node_worker" {
   k8s_vmware_cpi_zone_tag             = each.value.cluster.vmware_cpi_zone
 }
 
+# Remove this resource if you don't use Windows DNS.
 resource "windns" "wc_gateway" {
   for_each    = { for entry in local.app_domains : lower("${entry.cluster_name}-${entry.zone_name}") => entry }
   record_name = each.value.name

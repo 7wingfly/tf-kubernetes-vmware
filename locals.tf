@@ -6,7 +6,7 @@ locals {
       vmware_datastore          = coalesce(c.vmware_datastore, var.template_datastore)
       vmware_cpi_region         = coalesce(c.vmware_cpi_region, var.vmware_cpi_region)
       vmware_cpi_zone           = coalesce(c.vmware_cpi_zone, var.vmware_cpi_zone)
-      dns_domains               = c.dns_domains != null ? c.dns_domains : var.dns_wildcard_domains
+      dns_domains               = c.dns_domains != null ? c.dns_domains : var.dns_wildcard_domains # Delete this line if you don't use Windows DNS.
       master_ip_cidr            = coalesce(c.master_ip_cidr, var.master_ip_cidr)
       master_gateway            = c.master_gateway != null ? c.master_gateway : var.master_gateway
       master_dns_servers        = c.master_dns_servers != null ? c.master_dns_servers : var.master_dns_servers
@@ -55,6 +55,8 @@ locals {
   }
 
   template_map = {}
+
+  # Delete app_domains if you don't use Windows DNS.
   app_domains = flatten([
     for c in local.clusters : [
       for domain in c.dns_domains : {

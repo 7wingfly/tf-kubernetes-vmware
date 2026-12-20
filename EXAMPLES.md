@@ -186,7 +186,7 @@ For every zone in `dns_domains`, a record `*.<cluster name>.<zone>` is created o
   }
 ```
 
-Every node also gets an A record in `win_dns_domain`.
+Every node also gets an A record in `dns_domain`.
 
 ## Flux GitOps
 

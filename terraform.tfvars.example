@@ -21,9 +21,11 @@ kube_username      = "kube@vsphere.local"
 ssh_username = "ubuntu"
 ssh_key_file = "./sshkey.pem"
 
-# Windows DNS
+# DNS domain of the nodes
+dns_domain = "example.com"
+
+# Windows DNS (Delete these lines if you don't use Windows DNS)
 win_dns_server = "dc01.example.com"
-win_dns_domain = "example.com"
 # dns_wildcard_domains = ["example.com"]
 
 # Master node networking. Gateway/DNS default to the values provided by DHCP.

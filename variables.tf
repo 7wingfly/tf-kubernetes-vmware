@@ -99,6 +99,15 @@ variable "output_path" {
 }
 
 ################################################################################
+# Node DNS domain
+################################################################################
+
+variable "dns_domain" {
+  type        = string
+  description = "DNS domain of the nodes, also used as the master nodes' search domain. If Windows DNS is used, node A records are created in this zone."
+}
+
+################################################################################
 # Master node networking (workers use DHCP)
 ################################################################################
 
@@ -127,13 +136,8 @@ variable "master_mtu" {
 }
 
 ################################################################################
-# Windows DNS
+# Windows DNS (Remove this section if you don't use Windows DNS)
 ################################################################################
-
-variable "win_dns_domain" {
-  type        = string
-  description = "DNS zone that node A records are created in. Also used as the nodes' search domain."
-}
 
 variable "win_dns_server" {
   type        = string
@@ -264,7 +268,7 @@ variable "kubernetes_clusters" {
     vmware_cpi_zone           = optional(string, null)       # falls back to var.vmware_cpi_zone
     vmware_host               = optional(string, null)       # falls back to var.esxi_hostname
     vmware_datastore          = optional(string, null)       # falls back to var.template_datastore
-    dns_domains               = optional(list(string), null) # falls back to var.dns_wildcard_domains
+    dns_domains               = optional(list(string), null) # falls back to var.dns_wildcard_domains. Delete this line if you don't use Windows DNS.
     azure_arc_connected       = optional(bool, false)
     azure_arc_subscription_id = optional(string, null) # falls back to var.azure_arc_subscription_id
     azure_arc_resource_group  = optional(string, null) # falls back to var.azure_arc_resource_group
