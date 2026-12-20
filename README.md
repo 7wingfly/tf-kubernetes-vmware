@@ -117,6 +117,10 @@ If you want to connect to Azure Arc you will need:
    terraform init
    terraform apply
    ```
+   If you use Windows DNS and run Terraform from PowerShell 7 (`pwsh`), run this first in the same session. The `windns` provider needs the Windows PowerShell module path:
+   ```powershell
+   $env:PSModulePath = [Environment]::GetEnvironmentVariable('PSModulePath','Machine')
+   ```
 5. Use the generated kubeconfig:
    ```powershell
    kubectl get nodes --kubeconfig ./cluster_files/kube_config/<cluster>.conf

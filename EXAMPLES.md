@@ -315,7 +315,7 @@ The node VMs are replaced when `cluster_build` or `cni` changes. Bump `cluster_b
 | `cpu_mhz_per_vcpu` | `cpu_mhz_per_vcpu` (`2000`) | MHz per vCPU used for CPU reservations. |
 | `k8s_version` | `latest` | `latest`, `X.Y` or `X.Y.Z`. |
 | `k8s_install_git_branch` | `main` | AutoK8s branch to install from. |
-| `cluster_build` | `1.2` | Change to force the nodes to be rebuilt. |
+| `cluster_build` | `1` | Change to force the nodes to be rebuilt. |
 | `vmware_host` | `esxi_hostname` | ESXi host for the VMs. |
 | `vmware_datastore` | `template_datastore` | Datastore for the VMs. |
 | `vmware_csi_install` | `false` | Install the vSphere CSI driver. |
