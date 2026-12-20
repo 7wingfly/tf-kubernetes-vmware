@@ -24,6 +24,7 @@ resource "null_resource" "backup_flux_sealed_secrets_certs" {
   triggers = {
     file        = local.flux_sealed_secrets_backup_file
     kube_config = local.kube_config_file
+    vm_id       = vsphere_virtual_machine.kubernetes_node.id
   }
   provisioner "local-exec" {
     when        = destroy

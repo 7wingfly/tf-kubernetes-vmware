@@ -34,6 +34,7 @@ resource "null_resource" "azure_arc_cleanup" {
     client_id       = var.azure_arc_client_id
     client_secret   = var.azure_arc_client_secret
     kube_config     = local.kube_config_file
+    vm_id           = vsphere_virtual_machine.kubernetes_node.id
   }
   provisioner "local-exec" {
     when        = destroy
