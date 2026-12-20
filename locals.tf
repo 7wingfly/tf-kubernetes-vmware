@@ -4,6 +4,7 @@ locals {
     for c in var.kubernetes_clusters : merge(c, {
       vmware_host               = coalesce(c.vmware_host, var.esxi_hostname)
       vmware_datastore          = coalesce(c.vmware_datastore, var.template_datastore)
+      vmware_network            = coalesce(c.vmware_network, var.vsphere_network)
       vmware_cpi_region         = coalesce(c.vmware_cpi_region, var.vmware_cpi_region)
       vmware_cpi_zone           = coalesce(c.vmware_cpi_zone, var.vmware_cpi_zone)
       dns_domains               = c.dns_domains != null ? c.dns_domains : var.dns_wildcard_domains # Delete this line if you don't use Windows DNS.

@@ -35,7 +35,7 @@ module "kubernetes_node_master" {
   resource_pool_id     = vsphere_vapp_container.vapp_kubernetes[each.key].id
   datastore_id         = data.vsphere_datastore.datastore[each.key].id
   host_system_id       = data.vsphere_host.host[each.key].id
-  network_id           = data.vsphere_network.network.id
+  network_id           = data.vsphere_network.network[each.key].id
   template_uuid        = try(local.template_map[each.key], data.vsphere_virtual_machine.template_ubuntu_24_04.id)
   disks = [
     {
@@ -114,7 +114,7 @@ module "kubernetes_node_worker" {
   resource_pool_id     = vsphere_vapp_container.vapp_kubernetes[each.value.cluster.name].id
   datastore_id         = data.vsphere_datastore.datastore[each.value.cluster.name].id
   host_system_id       = data.vsphere_host.host[each.value.cluster.name].id
-  network_id           = data.vsphere_network.network.id
+  network_id           = data.vsphere_network.network[each.value.cluster.name].id
   template_uuid        = try(local.template_map[each.value.cluster.name], data.vsphere_virtual_machine.template_ubuntu_24_04.id)
   tags = [
     vsphere_tag.management.id,

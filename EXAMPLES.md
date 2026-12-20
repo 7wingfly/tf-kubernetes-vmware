@@ -11,7 +11,7 @@ Only `name`, `master_ip`, `lb_ip_range` and `cni` are required. Everything else 
 - [Node sizing](#node-sizing)
 - [Static networking](#static-networking)
 - [vSphere CSI and CPI drivers](#vsphere-csi-and-cpi-drivers)
-- [Placement on a specific host and datastore](#placement-on-a-specific-host-and-datastore)
+- [Placement on a specific host, datastore and network](#placement-on-a-specific-host-datastore-and-network)
 - [Wildcard DNS records](#wildcard-dns-records)
 - [Flux GitOps](#flux-gitops)
 - [Resource reservations](#resource-reservations)
@@ -121,11 +121,12 @@ master_dns_servers = ["192.168.0.10", "192.168.0.11"]
 master_mtu         = 9000 # jumbo frames; omit to leave the interface default
 ```
 
-Or override them per cluster, e.g. for a cluster on a different subnet. `master_additional_ips` adds extra addresses to the master's NIC, which is handy if you want a separate IP for an API server VIP or ingress.
+Or override them per cluster, e.g. for a cluster on a different subnet or VLAN. Set `vmware_network` to the port group for that network; it defaults to the top-level `vsphere_network`. `master_additional_ips` adds extra addresses to the master's NIC, which is handy if you want a separate IP for an API server VIP or ingress.
 
 ```hcl
   {
     name                  = "lab"
+    vmware_network        = "Lab VLAN"
     master_ip             = "10.10.0.20"
     master_additional_ips = ["10.10.0.21"]
     master_ip_cidr        = "16"
@@ -136,6 +137,8 @@ Or override them per cluster, e.g. for a cluster on a different subnet. `master_
     cni                   = "flannel"
   }
 ```
+
+If you set `master_gateway` at the top level, you must override it for any cluster on a different subnet. Otherwise the master can't reach its gateway, so it has no route out of its subnet and the Kubernetes install fails. The network also needs a DHCP server for the worker nodes.
 
 ## vSphere CSI and CPI drivers
 
@@ -157,9 +160,9 @@ The CPI labels nodes with `topology.kubernetes.io/region` and `zone`, using the 
   }
 ```
 
-## Placement on a specific host and datastore
+## Placement on a specific host, datastore and network
 
-By default VMs are placed on `esxi_hostname` / `template_datastore`. Override per cluster to spread clusters across hosts:
+By default VMs are placed on `esxi_hostname` / `template_datastore` and connected to the `vsphere_network` port group. Override per cluster to spread clusters across hosts or networks. The port group must exist on the cluster's host. If it's on a different subnet, see [Static networking](#static-networking) too.
 
 ```hcl
   {
@@ -169,6 +172,7 @@ By default VMs are placed on `esxi_hostname` / `template_datastore`. Override pe
     cni              = "flannel"
     vmware_host      = "esxi02.example.com"
     vmware_datastore = "esxi02-ssd"
+    vmware_network   = "VM Network"
   }
 ```
 
@@ -318,6 +322,7 @@ The node VMs are replaced when `cluster_build` or `cni` changes. Bump `cluster_b
 | `cluster_build` | `1` | Change to force the nodes to be rebuilt. |
 | `vmware_host` | `esxi_hostname` | ESXi host for the VMs. |
 | `vmware_datastore` | `template_datastore` | Datastore for the VMs. |
+| `vmware_network` | `vsphere_network` | Port group the VMs are connected to. |
 | `vmware_csi_install` | `false` | Install the vSphere CSI driver. |
 | `vmware_cpi_install` | `false` | Install the vSphere CPI (requires CSI). |
 | `vmware_cpi_region` | `vmware_cpi_region` (`region-1`) | `k8s-region` tag value. |

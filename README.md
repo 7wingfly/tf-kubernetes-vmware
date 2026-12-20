@@ -22,6 +22,7 @@ I built this project for my personal home lab and have made it public as it may 
 - Nested hardware virtualization is enabled on all nodes.
 
 **Networking**
+- Per-cluster port group, so clusters can be placed on different networks or VLANs.
 - CNI: Flannel or Cilium, with custom Cilium Helm options.
 - `LoadBalancer` services via MetalLB, Cilium LB IPAM or none, using an IP range per cluster.
 - Static IP (plus optional additional IPs) on the master. Gateway and DNS servers are taken from DHCP unless set explicitly, and MTU (e.g. jumbo frames) is configurable globally or per cluster.
@@ -56,7 +57,7 @@ In order to use this project you will need the following:
   - A network card of type VMXNET3
   - VMware Tools installed
   - SSH enabled with your public key authorized in `/home/<user>/.ssh/authorized_keys`.
-- A DHCP server on the VM network. Worker nodes use DHCP, and master nodes use it at first boot before switching to their static IP.
+- A DHCP server on each network (port group) that clusters are connected to. Worker nodes use DHCP, and master nodes use it at first boot before switching to their static IP.
 - A Windows DNS server with SSH enabled (optional). 
 
 > [!TIP] 

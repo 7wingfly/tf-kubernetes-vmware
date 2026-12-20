@@ -56,7 +56,7 @@ variable "vsphere_datacenter" {
 variable "vsphere_network" {
   type        = string
   default     = "VM Network"
-  description = "Port group the nodes are connected to."
+  description = "Default port group to connect nodes to. Override per cluster with kubernetes_clusters[].vmware_network."
 }
 
 variable "vsphere_folder_path" {
@@ -268,6 +268,7 @@ variable "kubernetes_clusters" {
     vmware_cpi_zone           = optional(string, null)       # falls back to var.vmware_cpi_zone
     vmware_host               = optional(string, null)       # falls back to var.esxi_hostname
     vmware_datastore          = optional(string, null)       # falls back to var.template_datastore
+    vmware_network            = optional(string, null)       # falls back to var.vsphere_network
     dns_domains               = optional(list(string), null) # falls back to var.dns_wildcard_domains. Delete this line if you don't use Windows DNS.
     azure_arc_connected       = optional(bool, false)
     azure_arc_subscription_id = optional(string, null) # falls back to var.azure_arc_subscription_id

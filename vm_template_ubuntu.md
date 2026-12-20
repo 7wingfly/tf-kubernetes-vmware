@@ -12,8 +12,18 @@ data "vsphere_datastore" "template_datastore" {
   datacenter_id = data.vsphere_datacenter.datacenter.id
 }
 
+data "vsphere_host" "template_host" {
+  name          = var.esxi_hostname
+  datacenter_id = data.vsphere_datacenter.datacenter.id
+}
+
 data "vsphere_resource_pool" "template_pool" {
-  name          = "${var.template_esxi_hostname}/Resources"
+  name          = "${var.esxi_hostname}/Resources"
+  datacenter_id = data.vsphere_datacenter.datacenter.id
+}
+
+data "vsphere_network" "template_network" {
+  name          = var.vsphere_network
   datacenter_id = data.vsphere_datacenter.datacenter.id
 }
 
@@ -28,7 +38,7 @@ resource "vsphere_virtual_machine" "template_ubuntu_24_04" {
   memory               = 2048
   num_cpus             = 2
   num_cores_per_socket = 2
-  host_system_id       = data.vsphere_host.host.id
+  host_system_id       = data.vsphere_host.template_host.id
   enable_disk_uuid     = true
   enable_logging       = false
   cdrom {
@@ -36,7 +46,7 @@ resource "vsphere_virtual_machine" "template_ubuntu_24_04" {
     path         = "ISOs/ubuntu-24.04.2-live-server-amd64.iso"
   }
   network_interface {
-    network_id   = data.vsphere_network.network.id
+    network_id   = data.vsphere_network.template_network.id
     adapter_type = "vmxnet3"
   }
   disk {

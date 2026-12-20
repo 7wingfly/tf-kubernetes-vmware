@@ -21,7 +21,8 @@ data "vsphere_resource_pool" "pool" {
 }
 
 data "vsphere_network" "network" {
-  name          = var.vsphere_network
+  for_each      = local.clusters_by_name
+  name          = each.value.vmware_network
   datacenter_id = data.vsphere_datacenter.datacenter.id
 }
 
