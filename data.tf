@@ -3,19 +3,19 @@ data "vsphere_datacenter" "datacenter" {
 }
 
 data "vsphere_datastore" "datastore" {
-  for_each      = { for c in var.kubernetes_clusters : c.name => c }
+  for_each      = local.clusters_by_name
   name          = each.value.vmware_datastore
   datacenter_id = data.vsphere_datacenter.datacenter.id
 }
 
 data "vsphere_host" "host" {
-  for_each      = { for c in var.kubernetes_clusters : c.name => c }
+  for_each      = local.clusters_by_name
   name          = each.value.vmware_host
   datacenter_id = data.vsphere_datacenter.datacenter.id
 }
 
 data "vsphere_resource_pool" "pool" {
-  for_each      = { for c in var.kubernetes_clusters : c.name => c }
+  for_each      = local.clusters_by_name
   name          = "${each.value.vmware_host}/Resources"
   datacenter_id = data.vsphere_datacenter.datacenter.id
 }
