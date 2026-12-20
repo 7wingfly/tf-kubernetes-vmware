@@ -33,7 +33,7 @@ resource "vsphere_tag_category" "k8s_region" {
 }
 
 resource "vsphere_tag" "k8s_region" {
-  for_each    = { for region in toset([for c in var.kubernetes_clusters : c.vmware_cpi_region]) : region => region }
+  for_each    = { for region in toset([for c in local.clusters : c.vmware_cpi_region]) : region => region }
   name        = each.key
   category_id = vsphere_tag_category.k8s_region.id
   description = "Kubernetes Cluster in ${each.key} region."
@@ -55,7 +55,7 @@ resource "vsphere_tag_category" "k8s_zone" {
 }
 
 resource "vsphere_tag" "k8s_zone" {
-  for_each    = { for zone in toset([for c in var.kubernetes_clusters : c.vmware_cpi_zone]) : zone => zone }
+  for_each    = { for zone in toset([for c in local.clusters : c.vmware_cpi_zone]) : zone => zone }
   name        = each.key
   category_id = vsphere_tag_category.k8s_zone.id
   description = "Kubernetes Cluster in ${each.key} zone."
@@ -99,7 +99,7 @@ resource "vsphere_tag_category" "kubernetes_cluster" {
 }
 
 resource "vsphere_tag" "kubernetes_cluster" {
-  for_each    = { for c in var.kubernetes_clusters : c.name => c }
+  for_each    = local.clusters_by_name
   name        = each.key
   category_id = vsphere_tag_category.kubernetes_cluster.id
   description = "Kubernetes Cluster ${each.key}"

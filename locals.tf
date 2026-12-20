@@ -1,4 +1,6 @@
 locals {
+  clusters_by_name = { for c in local.clusters : c.name => c }
+
   workers = flatten([
     for c in var.kubernetes_clusters : [
       for i in range(c.worker_nodes) : {

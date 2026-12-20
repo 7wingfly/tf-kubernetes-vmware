@@ -1,6 +1,6 @@
 resource "vsphere_folder" "folder_kubernetes" {
-  for_each      = { for c in var.kubernetes_clusters : c.name => c }
   path          = "/Production/Servers/Linux/Kubernetes/${each.value.name}"
+  for_each      = local.clusters_by_name
   type          = "vm"
   datacenter_id = data.vsphere_datacenter.datacenter.id
   tags = [
@@ -10,7 +10,7 @@ resource "vsphere_folder" "folder_kubernetes" {
 }
 
 resource "vsphere_vapp_container" "vapp_kubernetes" {
-  for_each                = { for c in var.kubernetes_clusters : c.name => c }
+  for_each                = local.clusters_by_name
   name                    = "Kubernetes - ${each.key}"
   parent_folder_id        = vsphere_folder.folder_kubernetes[each.key].id
   parent_resource_pool_id = data.vsphere_resource_pool.pool[each.key].id
@@ -23,7 +23,7 @@ resource "vsphere_vapp_container" "vapp_kubernetes" {
 }
 
 module "kubernetes_node_master" {
-  for_each             = { for c in var.kubernetes_clusters : c.name => c }
+  for_each             = local.clusters_by_name
   source               = "./modules/vm"
   name                 = "SRV-K8S-${upper(each.key)}-MASTER"
   domain               = var.win_dns_domain
@@ -149,7 +149,7 @@ resource "windns" "wc_gateway" {
 }
 
 resource "null_resource" "cluster_pdb_cleanup" {
-  for_each   = { for c in var.kubernetes_clusters : c.name => c }
+  for_each   = local.clusters_by_name
   depends_on = [module.kubernetes_node_master, module.kubernetes_node_worker]
 
   triggers = {
