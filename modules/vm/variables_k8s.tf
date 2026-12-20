@@ -14,8 +14,9 @@ variable "k8s_output_path" {
   type = string
 }
 
-variable "script_version" {
+variable "cluster_build" {
   type = string
+  description = "The cluster build version. Use this to trigger a rebuild of the cluster."
 }
 
 variable "k8s_version" {

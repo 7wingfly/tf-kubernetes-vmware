@@ -6,7 +6,7 @@ export logPath="/var/log/7wingfly_init.log"
 
 log() { printf "%s | %s\n" "$(date -u '+%a %d %T %Z %Y')" "$*" | tee -a "$logPath" ; }
 
-log "Starting $phase script. Version: ${script_version}"
+log "Starting $phase script. Cluster Build: ${cluster_build}"
 
 mount="/mnt/disk2"
 

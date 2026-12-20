@@ -37,7 +37,7 @@ resource "vsphere_virtual_machine" "kubernetes_node" {
         domain    = var.domain
         script_text = templatefile("${path.module}/scripts/vm_init.sh", {
           # All node vars
-          script_version = var.script_version
+          cluster_build  = var.cluster_build
           local_user     = var.ssh_username
           git_branch     = var.k8s_install_git_branch
           k8s_role       = var.k8s_master_node ? "master" : "worker"
@@ -89,7 +89,7 @@ resource "vsphere_virtual_machine" "kubernetes_node" {
           azure_arc_connected       = var.azure_arc_connected
           azure_arc_tenant_id       = var.azure_arc_tenant_id
           azure_arc_client_id       = var.azure_arc_client_id
-          azure_arc_client_secret   = var.azure_arc_client_secret          
+          azure_arc_client_secret   = var.azure_arc_client_secret
           azure_arc_subscription_id = var.azure_arc_subscription_id
           azure_arc_resource_group  = var.azure_arc_resource_group
           azure_arc_location        = var.azure_arc_location
@@ -113,9 +113,9 @@ resource "vsphere_virtual_machine" "kubernetes_node" {
 }
 
 resource "terraform_data" "script_ver" {
-  input = var.script_version
+  input = var.cluster_build
   triggers_replace = {
-    script_version = var.script_version
+    cluster_build = var.cluster_build
   }
 }
 

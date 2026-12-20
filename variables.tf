@@ -78,7 +78,7 @@ variable "kubernetes_clusters" {
     cni                       = string
     cni_options               = optional(string, "")
     load_balancer             = optional(string, "metallb")
-    script_version            = optional(string, "1.2")
+    cluster_build             = optional(string, "1")
     k8s_version               = optional(string, "latest")
     k8s_install_git_branch    = optional(string, "main")
     flux_install              = optional(bool, false)

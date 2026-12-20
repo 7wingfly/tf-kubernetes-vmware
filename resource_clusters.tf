@@ -57,7 +57,7 @@ module "kubernetes_node_master" {
   ]
   primary_ip_address                  = each.value.master_ip
   additional_ip_addresses             = each.value.master_additional_ips
-  script_version                      = each.value.script_version
+  cluster_build                       = each.value.cluster_build
   ssh_username                        = var.ssh_username
   ssh_key_file                        = var.ssh_key_file
   k8s_output_path                     = var.output_path
@@ -92,7 +92,7 @@ module "kubernetes_node_master" {
   azure_arc_client_secret             = var.azure_arc_client_secret
   azure_arc_subscription_id           = each.value.azure_arc_subscription_id
   azure_arc_resource_group            = each.value.azure_arc_resource_group
-  azure_arc_location                  = each.value.azure_arc_location  
+  azure_arc_location                  = each.value.azure_arc_location
   azure_arc_keyvault_csi              = each.value.azure_arc_keyvault_csi
 }
 
@@ -119,7 +119,7 @@ module "kubernetes_node_worker" {
     vsphere_tag.k8s_region[each.value.cluster.vmware_cpi_region].id,
     vsphere_tag.k8s_zone[each.value.cluster.vmware_cpi_zone].id
   ]
-  script_version                      = each.value.cluster.script_version
+  cluster_build                       = each.value.cluster.cluster_build
   ssh_username                        = var.ssh_username
   ssh_key_file                        = var.ssh_key_file
   k8s_output_path                     = var.output_path
