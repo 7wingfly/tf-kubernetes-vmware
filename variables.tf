@@ -1,5 +1,10 @@
+################################################################################
+# Credentials
+################################################################################
+
 variable "terraform_username" {
-  type = string
+  type        = string
+  description = "Account used by Terraform for vCenter and (if used) Windows DNS."
 }
 
 variable "terraform_password" {
@@ -8,7 +13,8 @@ variable "terraform_password" {
 }
 
 variable "kube_username" {
-  type = string
+  type        = string
+  description = "vCenter account passed into the cluster for the vSphere CPI/CSI drivers."
 }
 
 variable "kube_password" {
@@ -16,30 +22,150 @@ variable "kube_password" {
   sensitive = true
 }
 
-variable "vsphere_server" {
-  type = string
-}
-
-variable "esxi_hostname" {
-  type = string
-}
-
-variable "template_datastore" {
-  type = string
-}
-
 variable "ssh_username" {
-  type = string
+  type        = string
+  description = "User created in the VM template, used for SSH into the nodes."
 }
 
 variable "ssh_key_file" {
-  type = string
+  type        = string
+  description = "Path to the private key authorised for ssh_username on the VM template."
+}
+
+################################################################################
+# vSphere environment
+################################################################################
+
+variable "vsphere_server" {
+  type        = string
+  description = "vCenter hostname."
+}
+
+variable "vsphere_allow_unverified_ssl" {
+  type        = bool
+  default     = true
+  description = "Skip TLS verification of the vCenter certificate."
+}
+
+variable "vsphere_datacenter" {
+  type        = string
+  default     = "Datacenter"
+  description = "Name of the vSphere datacenter."
+}
+
+variable "vsphere_network" {
+  type        = string
+  default     = "VM Network"
+  description = "Port group the nodes are connected to."
+}
+
+variable "vsphere_folder_path" {
+  type        = string
+  default     = "Kubernetes"
+  description = "VM folder under which a sub-folder is created per cluster."
+}
+
+variable "vm_template_name" {
+  type        = string
+  description = "Name of the Ubuntu VM template the nodes are cloned from."
+}
+
+variable "esxi_hostname" {
+  type        = string
+  description = "Default ESXi host to place VMs on. Override per cluster with kubernetes_clusters[].vmware_host."
+}
+
+variable "template_datastore" {
+  type        = string
+  description = "Default datastore to place VMs on. Override per cluster with kubernetes_clusters[].vmware_datastore."
+}
+
+variable "vmware_cpi_region" {
+  type        = string
+  default     = "region-1"
+  description = "Default k8s-region tag (topology.kubernetes.io/region). Override per cluster."
+}
+
+variable "vmware_cpi_zone" {
+  type        = string
+  default     = "zone-1"
+  description = "Default k8s-zone tag (topology.kubernetes.io/zone). Override per cluster."
 }
 
 variable "output_path" {
-  type    = string
-  default = "./cluster_files"
+  type        = string
+  default     = "./cluster_files"
+  description = "Local directory for kubeconfigs, Sealed Secrets certs and backups."
 }
+
+################################################################################
+# Master node networking (workers use DHCP)
+################################################################################
+
+variable "master_ip_cidr" {
+  type        = string
+  default     = "24"
+  description = "Prefix length of the master nodes' static IPs. Override per cluster."
+}
+
+variable "master_gateway" {
+  type        = string
+  default     = ""
+  description = "Default gateway for master nodes. Empty = use the gateway provided by DHCP at first boot. Override per cluster."
+}
+
+variable "master_dns_servers" {
+  type        = list(string)
+  default     = []
+  description = "DNS servers for master nodes. Empty = use the DNS servers provided by DHCP at first boot. Override per cluster."
+}
+
+variable "master_mtu" {
+  type        = number
+  default     = null
+  description = "MTU for master nodes, e.g. 9000 for jumbo frames. null = interface default. Override per cluster."
+}
+
+################################################################################
+# Windows DNS
+################################################################################
+
+variable "win_dns_domain" {
+  type        = string
+  description = "DNS zone that node A records are created in. Also used as the nodes' search domain."
+}
+
+variable "win_dns_server" {
+  type        = string
+  description = "Windows DNS server (reachable over SSH) managed by the windns provider."
+}
+
+variable "dns_wildcard_domains" {
+  type        = list(string)
+  default     = []
+  description = "Default zones in which a *.<cluster> wildcard A record pointing at the first load balancer IP is created. Override per cluster with kubernetes_clusters[].dns_domains."
+}
+
+################################################################################
+# Flux
+################################################################################
+
+variable "flux_git_https_username" {
+  type        = string
+  default     = ""
+  description = "GitHub user/org that owns the Flux repo."
+}
+
+variable "flux_git_https_password" {
+  type        = string
+  default     = ""
+  sensitive   = true
+  description = "GitHub PAT used by Flux."
+}
+
+################################################################################
+# Azure Arc
+################################################################################
 
 variable "azure_arc_tenant_id" {
   type        = string
@@ -60,45 +186,27 @@ variable "azure_arc_client_secret" {
   sensitive   = true
 }
 
-variable "kubernetes_clusters" {
-  type = list(object({
-    name                      = string
-    resource_reservation      = optional(bool, false)
-    cpu_mhz_per_vcpu          = optional(number, null)
-    master_node_cpus          = optional(number, 4)
-    master_node_cores_per_cpu = optional(number, 4)
-    master_node_memory        = optional(number, 6144)
-    master_ip                 = string
-    master_additional_ips     = optional(list(string), [])
-    worker_nodes              = optional(number, 0)
-    worker_node_cpus          = optional(number, 8)
-    worker_node_cores_per_cpu = optional(number, 8)
-    worker_node_memory        = optional(number, 8192)
-    lb_ip_range               = string
-    cni                       = string
-    cni_options               = optional(string, "")
-    load_balancer             = optional(string, "metallb")
-    cluster_build             = optional(string, "1")
-    k8s_version               = optional(string, "latest")
-    k8s_install_git_branch    = optional(string, "main")
-    flux_install              = optional(bool, false)
-    flux_git_path             = optional(string, null)
-    flux_git_branch           = optional(string, "main")
-    flux_git_repo             = optional(string, "GitOps")
-    vmware_csi_install        = optional(bool, false)
-    vmware_cpi_install        = optional(bool, false)
-    vmware_cpi_region         = optional(string, "St.Neots")
-    vmware_cpi_zone           = optional(string, "Library")
-    vmware_host               = optional(string, "srv-esxi05.7wingfly.net")
-    vmware_datastore          = optional(string, "SRV-ESXi05:DS1")
-    dns_domains               = optional(list(string), ["jitty.io"])
-    azure_arc_connected       = optional(bool, false)
-    azure_arc_subscription_id = optional(string, "00000000-0000-0000-0000-000000000000") # 7wingfly
-    azure_arc_resource_group  = optional(string, "7wingfly")
-    azure_arc_location        = optional(string, "uksouth")
-    azure_arc_keyvault_csi    = optional(bool, true)
-  }))
+variable "azure_arc_subscription_id" {
+  type        = string
+  default     = ""
+  description = "Default Azure subscription for Arc-connected clusters. Override per cluster."
 }
+
+variable "azure_arc_resource_group" {
+  type        = string
+  default     = ""
+  description = "Default resource group for Arc-connected clusters. Override per cluster."
+}
+
+variable "azure_arc_location" {
+  type        = string
+  default     = "uksouth"
+  description = "Default Azure region for Arc-connected clusters. Override per cluster."
+}
+
+################################################################################
+# Resource reservations
+################################################################################
 
 variable "cpu_mhz_per_vcpu" {
   type        = number
@@ -116,19 +224,56 @@ variable "cpu_reservation_percent" {
   }
 }
 
-variable "win_dns_domain" {
-  type = string
-}
+################################################################################
+# Clusters - see EXAMPLES.md
+################################################################################
 
-variable "win_dns_server" {
-  type = string
-}
+variable "kubernetes_clusters" {
+  description = "Clusters to build. Attributes left null fall back to the top-level variable of the same purpose. See EXAMPLES.md."
+  type = list(object({
+    name                      = string
+    resource_reservation      = optional(bool, false)
+    cpu_mhz_per_vcpu          = optional(number, null)
+    master_node_cpus          = optional(number, 4)
+    master_node_cores_per_cpu = optional(number, 4)
+    master_node_memory        = optional(number, 6144)
+    master_ip                 = string
+    master_additional_ips     = optional(list(string), [])
+    master_ip_cidr            = optional(string, null)       # falls back to var.master_ip_cidr
+    master_gateway            = optional(string, null)       # falls back to var.master_gateway
+    master_dns_servers        = optional(list(string), null) # falls back to var.master_dns_servers
+    master_mtu                = optional(number, null)       # falls back to var.master_mtu
+    worker_nodes              = optional(number, 0)
+    worker_node_cpus          = optional(number, 8)
+    worker_node_cores_per_cpu = optional(number, 8)
+    worker_node_memory        = optional(number, 8192)
+    lb_ip_range               = string
+    cni                       = string
+    cni_options               = optional(string, "")
+    load_balancer             = optional(string, "metallb")
+    cluster_build             = optional(string, "1")
+    k8s_version               = optional(string, "latest")
+    k8s_install_git_branch    = optional(string, "main")
+    flux_install              = optional(bool, false)
+    flux_git_path             = optional(string, null)
+    flux_git_branch           = optional(string, "main")
+    flux_git_repo             = optional(string, "GitOps")
+    vmware_csi_install        = optional(bool, false)
+    vmware_cpi_install        = optional(bool, false)
+    vmware_cpi_region         = optional(string, null)       # falls back to var.vmware_cpi_region
+    vmware_cpi_zone           = optional(string, null)       # falls back to var.vmware_cpi_zone
+    vmware_host               = optional(string, null)       # falls back to var.esxi_hostname
+    vmware_datastore          = optional(string, null)       # falls back to var.template_datastore
+    dns_domains               = optional(list(string), null) # falls back to var.dns_wildcard_domains
+    azure_arc_connected       = optional(bool, false)
+    azure_arc_subscription_id = optional(string, null) # falls back to var.azure_arc_subscription_id
+    azure_arc_resource_group  = optional(string, null) # falls back to var.azure_arc_resource_group
+    azure_arc_location        = optional(string, null) # falls back to var.azure_arc_location
+    azure_arc_keyvault_csi    = optional(bool, true)
+  }))
 
-variable "flux_git_https_username" {
-  type = string
-}
-
-variable "flux_git_https_password" {
-  type      = string
-  sensitive = true
+  validation {
+    condition     = length(distinct([for c in var.kubernetes_clusters : lower(c.name)])) == length(var.kubernetes_clusters)
+    error_message = "Cluster names must be unique (case-insensitive)."
+  }
 }

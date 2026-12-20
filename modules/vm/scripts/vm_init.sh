@@ -2,7 +2,7 @@
 phase="$${1:-}"
 
 export DEBIAN_FRONTEND=noninteractive
-export logPath="/var/log/7wingfly_init.log"
+export logPath="/var/log/k8s_vm_init.log"
 
 log() { printf "%s | %s\n" "$(date -u '+%a %d %T %Z %Y')" "$*" | tee -a "$logPath" ; }
 
@@ -88,6 +88,10 @@ if [ "$phase" = "postcustomization" ]; then
     log "Kubernetes version is set to 'Unknown'. If this is a worker node, the master node may not be available or powered on. Exiting postcustomization script."
     exit 1
   fi
+  
+  primary_interface="$(ip -o link show | awk -F': ' '$2 != "lo" {print $2; exit}')" # e.g. ens33, ens192
+  
+  log "Primary network interface: $primary_interface"
 
   if [ "${k8s_role}" = "master" ]; then    
     log "Starting network configuration for static IP addresses (postcustomization)."
@@ -96,52 +100,87 @@ if [ "$phase" = "postcustomization" ]; then
 
     cidr_list=""
     for ip in "$${ip_addresses_array[@]}"; do
-      cidr_list+="$${ip}/${ip_cidr}, "
+      [ -n "$ip" ] && cidr_list+="$${ip}/${ip_cidr}, "
     done
-    cidr_list="$${cidr_list%, }"   # trim trailing ", "
+    cidr_list="$${cidr_list%, }" # trim trailing ", "
+    
+    gateway="${ip_gateway}"
+    dns_servers="${dns_servers}"
 
-    cat <<EOF > /etc/netplan/01-netcfg.yaml
+    # Wait for DHCP to provide gateway and DNS servers if not provided in variables.tf
+    for i in $(seq 1 60); do
+      if [ -z "$gateway" ]; then
+        gateway="$(ip -o -4 route show default dev "$primary_interface" | awk '$2 == "via" {print $3; exit}')"
+      fi
+      if [ -z "$dns_servers" ]; then
+        dns_servers="$(resolvectl dns "$primary_interface" 2>/dev/null | cut -d: -f2- | xargs | sed 's/ /, /g')"
+      fi
+      if [ -n "$gateway" ] && [ -n "$dns_servers" ]; then
+        break
+      fi
+      sleep 1
+    done
+
+    if [ -z "$gateway" ] || [ -z "$dns_servers" ]; then
+      log "ERROR: Gateway and/or DNS servers were not configured or provided by DHCP (gateway: '$gateway', DNS servers: '$dns_servers'). Set master_gateway and master_dns_servers, or check DHCP. Exiting."
+      exit 1
+    fi
+
+    log "Using gateway: $gateway, DNS servers: $dns_servers"
+    
+    netplan_mtu=""
+    if [ -n "${mtu}" ]; then
+      netplan_mtu="      mtu: ${mtu}"
+    fi
+
+    rm -f /etc/netplan/*
+
+    export netplan_file="/etc/netplan/99-zz-k8s-static.yaml"
+    log "Writing netplan configuration to $netplan_file"
+
+    cat <<EOF > $netplan_file
 network:
   version: 2
   ethernets:
-    ens33:
+    $${primary_interface}:
       dhcp4: false
       dhcp6: false
-      mtu: 9000
       addresses: [$${cidr_list}]
+      accept-ra: false
       routes:
         - to: default
-          via: 192.168.0.1
+          via: $${gateway}
       nameservers:
-        search: [$${dns_search_domain}]
-        addresses: [192.168.0.30, 192.168.0.31, 1.1.1.1]
-      accept-ra: false
+        search: [${dns_search_domain}]
+        addresses: [$${dns_servers}]
+$${netplan_mtu}
 
 EOF
+    chmod 600 $netplan_file
 
-    log "Netplan configuration written to /etc/netplan/01-netcfg.yaml"
-    
+    log "Netplan configuration written to $netplan_file"
+
     netplan generate >> "$logPath" 2>&1 || true
     netplan apply >> "$logPath" 2>&1 || true
 
     log "Ran netplan generate/apply"
 
-    log "Removing DHCP-assigned IPv4 addresses on ens33 if present"
-    for addr in $(ip -4 addr show dev ens33 | awk '/dynamic/ {print $2}'); do
+    log "Removing DHCP-assigned IPv4 addresses on $primary_interface if present"
+    for addr in $(ip -4 addr show dev "$primary_interface" | awk '/dynamic/ {print $2}'); do
       if [ -n "$addr" ]; then
-        ip addr del "$addr" dev ens33 >/dev/null 2>&1 || true
-        log "Removed DHCP address $addr from ens33"
+        ip addr del "$addr" dev "$primary_interface" >/dev/null 2>&1 || true
+        log "Removed DHCP address $addr from $primary_interface"
       fi
     done
   fi
-  
-  log "Flushing IPv6 addresses on ens33 and disabling IPv6 via sysctl"
-  ip -6 addr flush dev ens33 >/dev/null 2>&1 || true
+
+  log "Flushing IPv6 addresses on $primary_interface and disabling IPv6 via sysctl"
+  ip -6 addr flush dev "$primary_interface" >/dev/null 2>&1 || true
 
   cat > /etc/sysctl.d/99-disable-ipv6.conf <<SYSCTL
 net.ipv6.conf.all.disable_ipv6 = 1
 net.ipv6.conf.default.disable_ipv6 = 1
-net.ipv6.conf.ens33.disable_ipv6 = 1
+net.ipv6.conf.$primary_interface.disable_ipv6 = 1
 SYSCTL
 
   sysctl --system >> "$logPath" 2>&1 || true
@@ -167,7 +206,6 @@ SYSCTL
   log "Starting Kubernetes install script for ${k8s_role} role !"
 
   export base_url="https://raw.githubusercontent.com/7wingfly/autok8s/${git_branch}"
-  #export base_url="http://srv-rds01.7wingfly.net/autok8s"  
 
   curl -fsSL "$base_url/setup_${k8s_role}_node.sh" -o /tmp/install_k8s.sh
   chmod +x /tmp/install_k8s.sh

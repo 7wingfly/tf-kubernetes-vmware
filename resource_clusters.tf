@@ -1,6 +1,6 @@
 resource "vsphere_folder" "folder_kubernetes" {
-  path          = "/Production/Servers/Linux/Kubernetes/${each.value.name}"
   for_each      = local.clusters_by_name
+  path          = "${trimsuffix(var.vsphere_folder_path, "/")}/${each.value.name}"
   type          = "vm"
   datacenter_id = data.vsphere_datacenter.datacenter.id
   tags = [
@@ -57,6 +57,10 @@ module "kubernetes_node_master" {
   ]
   primary_ip_address                  = each.value.master_ip
   additional_ip_addresses             = each.value.master_additional_ips
+  ip_cidr                             = each.value.master_ip_cidr
+  ip_gateway                          = each.value.master_gateway
+  dns_servers                         = each.value.master_dns_servers
+  mtu                                 = each.value.master_mtu
   cluster_build                       = each.value.cluster_build
   ssh_username                        = var.ssh_username
   ssh_key_file                        = var.ssh_key_file

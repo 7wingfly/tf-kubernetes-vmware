@@ -43,10 +43,13 @@ resource "vsphere_virtual_machine" "kubernetes_node" {
           k8s_role       = var.k8s_master_node ? "master" : "worker"
           k8s_version    = var.k8s_version
 
-          # IP address vars
+          # Network vars
           primary_ip_address      = var.primary_ip_address
           additional_ip_addresses = length(var.additional_ip_addresses) > 0 ? join(",", var.additional_ip_addresses) : ""
           ip_cidr                 = var.ip_cidr
+          ip_gateway              = var.ip_gateway
+          dns_servers             = join(", ", var.dns_servers)
+          mtu                     = var.mtu == null ? "" : tostring(var.mtu)
           dns_search_domain       = var.domain
 
           # VMware CPI/CSI vars
