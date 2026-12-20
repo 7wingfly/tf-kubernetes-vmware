@@ -89,11 +89,13 @@ apt install util-linux-extra tzdata -y
 
 vmware-toolbox-cmd config set deployPkg enable-custom-scripts true
 
+primary_interface="$(ip -o link show | awk -F': ' '$2 != "lo" {print $2; exit}')" # e.g. ens33, ens192
+
 cat > /etc/netplan/01-netcfg.yaml <<EOL
 network:
   version: 2
   ethernets:
-    ens33:
+    ${primary_interface}:
       dhcp4: true
       dhcp-identifier: mac
 ...

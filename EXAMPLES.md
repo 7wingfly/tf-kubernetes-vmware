@@ -1,0 +1,334 @@
+# Cluster configuration examples
+
+Clusters are defined as a list in the `kubernetes_clusters` variable, normally in `terraform.tfvars` (copy [`terraform.tfvars.example`](./terraform.tfvars.example) to get started). Each entry builds one cluster: a vApp and VM folder in vCenter, one master node and zero or more worker nodes.
+
+Only `name`, `master_ip`, `lb_ip_range` and `cni` are required. Everything else has a default, and several attributes fall back to a top-level variable when left unset (see the [reference](#attribute-reference) at the bottom).
+
+- [Minimal single-node cluster](#minimal-single-node-cluster)
+- [Master with worker nodes](#master-with-worker-nodes)
+- [Cilium CNI and load balancer](#cilium-cni-and-load-balancer)
+- [Pinning the Kubernetes version](#pinning-the-kubernetes-version)
+- [Node sizing](#node-sizing)
+- [Static networking](#static-networking)
+- [vSphere CSI and CPI drivers](#vsphere-csi-and-cpi-drivers)
+- [Placement on a specific host and datastore](#placement-on-a-specific-host-and-datastore)
+- [Wildcard DNS records](#wildcard-dns-records)
+- [Flux GitOps](#flux-gitops)
+- [Resource reservations](#resource-reservations)
+- [Azure Arc](#azure-arc)
+- [Kitchen sink](#kitchen-sink)
+- [Rebuilding a cluster](#rebuilding-a-cluster)
+- [Attribute reference](#attribute-reference)
+
+---
+
+## Minimal single-node cluster
+
+A single master node with no workers. When `worker_nodes` is `0` the master taint is removed, so workloads can be scheduled on it. MetalLB is the default load balancer.
+
+```hcl
+kubernetes_clusters = [
+  {
+    name        = "dev"
+    master_ip   = "192.168.0.50"
+    lb_ip_range = "192.168.0.60-192.168.0.69"
+    cni         = "flannel"
+  }
+]
+```
+
+This creates the VM `SRV-K8S-DEV-MASTER` in the vApp `Kubernetes - dev`.
+
+## Master with worker nodes
+
+Workers are named `SRV-K8S-<NAME>-NODE01`, `-NODE02` and so on, and join the cluster automatically. Worker nodes get their address from DHCP. Only the master needs a static IP.
+
+```hcl
+  {
+    name         = "prod"
+    master_ip    = "192.168.0.70"
+    lb_ip_range  = "192.168.0.80-192.168.0.89"
+    cni          = "flannel"
+    worker_nodes = 3
+  }
+```
+
+Changing `worker_nodes` scales the cluster. When a worker is removed it is cordoned, drained and deleted from the cluster before the VM is destroyed.
+
+## Cilium CNI and load balancer
+
+`load_balancer` can be `metallb` (default), `cilium` or `none`. The Cilium load balancer requires `cni = "cilium"`. `cni_options` are passed straight to the Cilium Helm install.
+
+```hcl
+  {
+    name          = "cilium"
+    master_ip     = "192.168.0.90"
+    lb_ip_range   = "192.168.0.100-192.168.0.109"
+    cni           = "cilium"
+    load_balancer = "cilium"
+    cni_options   = "--set egressGateway.enabled=true --set bpf.masquerade=true"
+    worker_nodes  = 2
+  }
+```
+
+## Pinning the Kubernetes version
+
+`k8s_version` defaults to `latest`. Set it to a minor (`1.33`) or patch (`1.33.2`) version to pin it. Workers always install the version reported by the master.
+
+`k8s_install_git_branch` selects the [AutoK8s](https://github.com/7wingfly/autok8s) branch the install scripts are fetched from. This is useful for testing changes to AutoK8s.
+
+```hcl
+  {
+    name                   = "pinned"
+    master_ip              = "192.168.0.110"
+    lb_ip_range            = "192.168.0.120-192.168.0.129"
+    cni                    = "flannel"
+    k8s_version            = "1.33"
+    k8s_install_git_branch = "main"
+  }
+```
+
+## Node sizing
+
+`*_cpus` is the total vCPU count. `*_cores_per_cpu` is cores per socket and must divide evenly into it, e.g. 8 vCPUs with 4 cores per socket gives 2 sockets. Memory is in MB.
+
+```hcl
+  {
+    name                      = "big"
+    master_ip                 = "192.168.0.130"
+    lb_ip_range               = "192.168.0.140-192.168.0.149"
+    cni                       = "cilium"
+    master_node_cpus          = 4
+    master_node_cores_per_cpu = 4
+    master_node_memory        = 8192
+    worker_nodes              = 4
+    worker_node_cpus          = 16
+    worker_node_cores_per_cpu = 8
+    worker_node_memory        = 32768
+  }
+```
+
+## Static networking
+
+The master node is given a static IP. By default the gateway and DNS servers are taken from whatever DHCP handed out when the VM first booted, so normally nothing else is needed.
+
+To set them explicitly for every cluster, use the top-level variables:
+
+```hcl
+master_ip_cidr     = "24"
+master_gateway     = "192.168.0.1"
+master_dns_servers = ["192.168.0.10", "192.168.0.11"]
+master_mtu         = 9000 # jumbo frames; omit to leave the interface default
+```
+
+Or override them per cluster, e.g. for a cluster on a different subnet. `master_additional_ips` adds extra addresses to the master's NIC, which is handy if you want a separate IP for an API server VIP or ingress.
+
+```hcl
+  {
+    name                  = "lab"
+    master_ip             = "10.10.0.20"
+    master_additional_ips = ["10.10.0.21"]
+    master_ip_cidr        = "16"
+    master_gateway        = "10.10.0.1"
+    master_dns_servers    = ["10.10.0.2"]
+    master_mtu            = 1500
+    lb_ip_range           = "10.10.0.200-10.10.0.220"
+    cni                   = "flannel"
+  }
+```
+
+## vSphere CSI and CPI drivers
+
+`vmware_csi_install` installs the vSphere CSI driver, giving you a vSphere-backed `StorageClass` for persistent volumes. `vmware_cpi_install` installs the vSphere Cloud Provider, which needs the CSI driver as well. The drivers authenticate with `kube_username` / `kube_password`.
+
+The CPI labels nodes with `topology.kubernetes.io/region` and `zone`, using the `k8s-region` and `k8s-zone` vSphere tags that Terraform creates and assigns. They default to the top-level `vmware_cpi_region` / `vmware_cpi_zone` and can be set per cluster:
+
+```hcl
+  {
+    name               = "storage"
+    master_ip          = "192.168.0.150"
+    lb_ip_range        = "192.168.0.160-192.168.0.169"
+    cni                = "cilium"
+    worker_nodes       = 2
+    vmware_csi_install = true
+    vmware_cpi_install = true
+    vmware_cpi_region  = "london"
+    vmware_cpi_zone    = "rack-a"
+  }
+```
+
+## Placement on a specific host and datastore
+
+By default VMs are placed on `esxi_hostname` / `template_datastore`. Override per cluster to spread clusters across hosts:
+
+```hcl
+  {
+    name             = "esx2"
+    master_ip        = "192.168.0.170"
+    lb_ip_range      = "192.168.0.180-192.168.0.189"
+    cni              = "flannel"
+    vmware_host      = "esxi02.example.com"
+    vmware_datastore = "esxi02-ssd"
+  }
+```
+
+## Wildcard DNS records
+
+For every zone in `dns_domains`, a record `*.<cluster name>.<zone>` is created on the Windows DNS server. It points at the first IP in `lb_ip_range`, so give your ingress or gateway that address and every hostname under the cluster resolves to it. The default comes from the top-level `dns_wildcard_domains` (empty = no records).
+
+```hcl
+  {
+    name        = "apps"
+    master_ip   = "192.168.0.190"
+    lb_ip_range = "192.168.0.200-192.168.0.209" # *.apps.example.com -> 192.168.0.200
+    cni         = "cilium"
+    dns_domains = ["example.com"]
+  }
+```
+
+Every node also gets an A record in `win_dns_domain`.
+
+## Flux GitOps
+
+With `flux_install = true`, Flux is bootstrapped into a GitHub repo owned by `flux_git_https_username`, authenticating with the PAT in `flux_git_https_password`. Sealed Secrets is also installed, and its public cert is written to `./cluster_files/sealed_secrets/<cluster>.crt` for use with `kubeseal`.
+
+`flux_git_path` defaults to `clusters/<name>`.
+
+```hcl
+  {
+    name            = "gitops"
+    master_ip       = "192.168.0.210"
+    lb_ip_range     = "192.168.0.220-192.168.0.229"
+    cni             = "cilium"
+    load_balancer   = "cilium"
+    worker_nodes    = 2
+    flux_install    = true
+    flux_git_repo   = "GitOps"
+    flux_git_branch = "main"
+    flux_git_path   = "clusters/gitops"
+  }
+```
+
+When the cluster is destroyed, the Sealed Secrets private key is backed up to `./cluster_files/backup/<cluster>/sealed-secrets.yaml` and restored when the cluster is rebuilt. Existing `SealedSecret`s in the repo therefore keep working.
+
+## Resource reservations
+
+`resource_reservation = true` reserves memory and CPU on the vApp and on each VM, so the cluster keeps its share on an overcommitted host. Memory is reserved in full. CPU is reserved at `vCPUs x cpu_mhz_per_vcpu x cpu_reservation_percent / 100` (top-level defaults: 2000 MHz and 50%).
+
+```hcl
+  {
+    name                 = "reserved"
+    master_ip            = "192.168.0.230"
+    lb_ip_range          = "192.168.0.240-192.168.0.249"
+    cni                  = "flannel"
+    worker_nodes         = 2
+    resource_reservation = true
+    cpu_mhz_per_vcpu     = 2400 # match your host's clock speed
+  }
+```
+
+## Azure Arc
+
+`azure_arc_connected = true` connects the cluster to Azure Arc with workload identity and the OIDC issuer enabled, plus the `cluster-connect` and `azure-rbac` features. The Key Vault Secrets Provider extension is installed too, unless `azure_arc_keyvault_csi = false`.
+
+Credentials come from `azure_arc_tenant_id`, `azure_arc_client_id` and `azure_arc_client_secret`. Subscription, resource group and location default to the top-level `azure_arc_*` variables and can be overridden per cluster:
+
+```hcl
+  {
+    name                      = "arc"
+    master_ip                 = "192.168.0.11"
+    lb_ip_range               = "192.168.0.12-192.168.0.19"
+    cni                       = "cilium"
+    worker_nodes              = 1
+    azure_arc_connected       = true
+    azure_arc_subscription_id = "00000000-0000-0000-0000-000000000000"
+    azure_arc_resource_group  = "rg-arc-clusters"
+    azure_arc_location        = "westeurope"
+    azure_arc_keyvault_csi    = true
+  }
+```
+
+The Arc resource is named `vmware-<cluster>-k8s` and is deleted when the cluster is destroyed.
+
+## Kitchen sink
+
+```hcl
+  {
+    name                      = "full"
+    master_ip                 = "192.168.0.20"
+    master_additional_ips     = ["192.168.0.21"]
+    lb_ip_range               = "192.168.0.22-192.168.0.29"
+    cni                       = "cilium"
+    cni_options               = "--set egressGateway.enabled=true --set bpf.masquerade=true"
+    load_balancer             = "cilium"
+    k8s_version               = "1.33"
+    master_node_cpus          = 4
+    master_node_cores_per_cpu = 4
+    master_node_memory        = 8192
+    worker_nodes              = 3
+    worker_node_cpus          = 8
+    worker_node_cores_per_cpu = 8
+    worker_node_memory        = 16384
+    resource_reservation      = true
+    vmware_host               = "esxi01.example.com"
+    vmware_datastore          = "esxi01-nvme"
+    vmware_csi_install        = true
+    vmware_cpi_install        = true
+    vmware_cpi_region         = "london"
+    vmware_cpi_zone           = "rack-a"
+    dns_domains               = ["example.com"]
+    flux_install              = true
+    azure_arc_connected       = true
+    cluster_build             = "1"
+  }
+```
+
+## Rebuilding a cluster
+
+The node VMs are replaced when `cluster_build` or `cni` changes. Bump `cluster_build` (any string, e.g. `"1"` -> `"2"`) to rebuild a cluster from scratch with the current init script. Changes to the init script on their own do not trigger a rebuild.
+
+---
+
+## Attribute reference
+
+| Attribute | Default | Description |
+|---|---|---|
+| `name` | *required* | Cluster name. Used in VM, folder, vApp, tag, kubeconfig and DNS names. |
+| `master_ip` | *required* | Static IPv4 address of the master node. |
+| `lb_ip_range` | *required* | `first-last` IP range for `LoadBalancer` services. |
+| `cni` | *required* | `flannel` or `cilium`. |
+| `cni_options` | `""` | Extra Helm `--set` flags for the CNI. |
+| `load_balancer` | `metallb` | `metallb`, `cilium` (needs Cilium CNI) or `none`. |
+| `master_additional_ips` | `[]` | Extra static IPs on the master NIC. |
+| `master_ip_cidr` | `master_ip_cidr` (`24`) | Prefix length of the static IPs. |
+| `master_gateway` | `master_gateway` (DHCP) | Default gateway for the master. |
+| `master_dns_servers` | `master_dns_servers` (DHCP) | DNS servers for the master. |
+| `master_mtu` | `master_mtu` (unset) | MTU for the master NIC. |
+| `master_node_cpus` | `4` | Master total vCPUs. |
+| `master_node_cores_per_cpu` | `4` | Master cores per socket. |
+| `master_node_memory` | `6144` | Master memory (MB). |
+| `worker_nodes` | `0` | Number of workers. `0` makes the master schedulable. |
+| `worker_node_cpus` | `8` | Worker total vCPUs. |
+| `worker_node_cores_per_cpu` | `8` | Worker cores per socket. |
+| `worker_node_memory` | `8192` | Worker memory (MB). |
+| `resource_reservation` | `false` | Reserve CPU/memory for the cluster. |
+| `cpu_mhz_per_vcpu` | `cpu_mhz_per_vcpu` (`2000`) | MHz per vCPU used for CPU reservations. |
+| `k8s_version` | `latest` | `latest`, `X.Y` or `X.Y.Z`. |
+| `k8s_install_git_branch` | `main` | AutoK8s branch to install from. |
+| `cluster_build` | `1.2` | Change to force the nodes to be rebuilt. |
+| `vmware_host` | `esxi_hostname` | ESXi host for the VMs. |
+| `vmware_datastore` | `template_datastore` | Datastore for the VMs. |
+| `vmware_csi_install` | `false` | Install the vSphere CSI driver. |
+| `vmware_cpi_install` | `false` | Install the vSphere CPI (requires CSI). |
+| `vmware_cpi_region` | `vmware_cpi_region` (`region-1`) | `k8s-region` tag value. |
+| `vmware_cpi_zone` | `vmware_cpi_zone` (`zone-1`) | `k8s-zone` tag value. |
+| `dns_domains` | `dns_wildcard_domains` (`[]`) | Zones to create `*.<name>` records in. |
+| `flux_install` | `false` | Bootstrap Flux and Sealed Secrets. |
+| `flux_git_repo` | `GitOps` | GitHub repo for Flux. |
+| `flux_git_branch` | `main` | Branch for Flux. |
+| `flux_git_path` | `clusters/<name>` | Path in the repo for this cluster. |
+| `azure_arc_connected` | `false` | Connect the cluster to Azure Arc. |
+| `azure_arc_subscription_id` | `azure_arc_subscription_id` | Arc subscription. |
+| `azure_arc_resource_group` | `azure_arc_resource_group` | Arc resource group. |
+| `azure_arc_location` | `azure_arc_location` (`uksouth`) | Arc region. |
+| `azure_arc_keyvault_csi` | `true` | Install the Key Vault Secrets Provider extension. |

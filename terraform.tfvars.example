@@ -1,0 +1,53 @@
+# Copy to terraform.tfvars and fill in for your environment.
+# Secrets go in secrets.auto.tfvars (see secrets.auto.tfvars.example).
+# See EXAMPLES.md for more cluster configurations.
+
+# vCenter / ESXi
+vsphere_server     = "vcenter.example.com"
+vsphere_datacenter = "Datacenter"
+vsphere_network    = "VM Network"
+esxi_hostname      = "esxi01.example.com"
+template_datastore = "datastore1"
+vm_template_name   = "template-ubuntu-24-04"
+# vsphere_folder_path = "Kubernetes"
+# vmware_cpi_region   = "region-1"
+# vmware_cpi_zone     = "zone-1"
+
+# Accounts (passwords in secrets.auto.tfvars)
+terraform_username = "terraform@vsphere.local"
+kube_username      = "kube@vsphere.local"
+
+# SSH user and private key for the VM template
+ssh_username = "ubuntu"
+ssh_key_file = "./sshkey.pem"
+
+# Windows DNS
+win_dns_server = "dc01.example.com"
+win_dns_domain = "example.com"
+# dns_wildcard_domains = ["example.com"]
+
+# Master node networking. Gateway/DNS default to the values provided by DHCP.
+# master_ip_cidr     = "24"
+# master_gateway     = "192.168.0.1"
+# master_dns_servers = ["192.168.0.10", "192.168.0.11"]
+# master_mtu         = 9000
+
+# Flux (optional)
+# flux_git_https_username = "my-github-user"
+
+# Azure Arc (optional)
+# azure_arc_tenant_id       = "00000000-0000-0000-0000-000000000000"
+# azure_arc_client_id       = "00000000-0000-0000-0000-000000000000"
+# azure_arc_subscription_id = "00000000-0000-0000-0000-000000000000"
+# azure_arc_resource_group  = "rg-arc-clusters"
+# azure_arc_location        = "uksouth"
+
+kubernetes_clusters = [
+  {
+    name         = "dev"
+    master_ip    = "192.168.0.50"
+    lb_ip_range  = "192.168.0.60-192.168.0.69"
+    cni          = "cilium"
+    worker_nodes = 2
+  },
+]

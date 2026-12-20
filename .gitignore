@@ -31,3 +31,6 @@ secrets.auto.tfvars
 *.pem
 /.claude
 /cluster_files
+
+# Local environment config - see *.example files
+terraform.tfvars

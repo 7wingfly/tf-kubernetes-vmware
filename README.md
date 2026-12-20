@@ -2,7 +2,45 @@
 
 ## Overview
 
-This Terraform project creates Virtual Machines in a VMWare vCenter environment, then uses [AutoK8s](https://github.com/7wingfly/autok8s) to install a Kubernetes cluster on them. Optionally, the Kubernetes cluster can be joined to Azure via Azure Arc (requires an Azure subscription and a service principle with the correct roles).
+This Terraform project creates Virtual Machines in a VMware vCenter environment, then uses [AutoK8s](https://github.com/7wingfly/autok8s) to install a Kubernetes cluster on them. Optionally, the Kubernetes cluster can be joined to Azure via Azure Arc (requires an Azure subscription and a service principal with the correct roles).
+
+Any number of clusters can be defined in a single list variable, so adding, scaling, rebuilding or removing a cluster is a matter of editing `terraform.tfvars` and running `terraform apply`.
+
+## Features
+
+**Clusters and nodes**
+- Multiple clusters from one `kubernetes_clusters` list, each with its own vApp, VM folder and vSphere tags.
+- One master node plus any number of worker nodes. Workers join the cluster automatically and install the same Kubernetes version as the master.
+- Scale workers up or down by changing `worker_nodes`. Removed workers are cordoned, drained and deleted from the cluster before their VM is destroyed.
+- Single-node clusters: with no workers, the master is made schedulable.
+- Kubernetes version pinning (`1.33`, `1.33.2`) or `latest`.
+- Per-cluster CPU, cores-per-socket and memory sizing for master and worker nodes.
+- Optional vApp and VM CPU/memory reservations, with CPU reserved as a configurable percentage of the nominal clock speed.
+- Rebuild a cluster from scratch by bumping `cluster_build`.
+- Nested hardware virtualization is enabled on all nodes.
+
+**Networking**
+- CNI: Flannel or Cilium, with custom Cilium Helm options.
+- `LoadBalancer` services via MetalLB, Cilium LB IPAM or none, using an IP range per cluster.
+- Static IP (plus optional additional IPs) on the master. Gateway and DNS servers are taken from DHCP unless set explicitly, and MTU (e.g. jumbo frames) is configurable globally or per cluster.
+- Windows DNS A records for every node, plus an optional `*.<cluster>.<zone>` wildcard record pointing at the cluster's first load balancer IP.
+
+**Storage**
+- A second disk on the master node, mounted at `/mnt/disk2`, backs NFS (the default `StorageClass`) and SMB persistent volume shares.
+- Optional vSphere CSI driver for vSphere-backed persistent volumes.
+- Optional vSphere CPI, with `k8s-region` / `k8s-zone` tags created and assigned by Terraform so that nodes get topology labels.
+
+**GitOps and secrets**
+- Optional Flux bootstrap into a GitHub repository, with a per-cluster path.
+- Sealed Secrets: the public cert is exported locally for `kubeseal`, and the private key is backed up on destroy and restored on rebuild, so existing `SealedSecret`s keep working.
+
+**Azure Arc**
+- Optional Arc onboarding with the OIDC issuer and workload identity, `cluster-connect`, `azure-rbac` and the Key Vault Secrets Provider extension.
+- The Arc resource is removed from Azure when the cluster is destroyed.
+
+**Local outputs**
+- A kubeconfig per cluster in `./cluster_files/kube_config/<cluster>.conf`.
+- Master/worker IPs and installed Kubernetes versions as Terraform outputs.
 
 ## Prerequisites
 
@@ -15,14 +53,15 @@ In order to use this project you will need the following:
   - A SCSI controller of type VMware Paravirtual
   - A network card of type VMXNET3
   - VMware Tools installed
-  - SSH enabled with your public key authorized in `/home/<user>/authorized_keys`.
-- A Windows DNS server with SSH enabled. (If you do not want to use Windows DNS, remove `./modules/vm/resource_dns.tf` and remove the `windns` provider from `./modules/vm/provider.tf`)
+  - SSH enabled with your public key authorized in `/home/<user>/.ssh/authorized_keys`.
+- A DHCP server on the VM network. Worker nodes use DHCP, and master nodes use it at first boot before switching to their static IP.
+- A Windows DNS server with SSH enabled. (If you do not want to use Windows DNS, remove `./modules/vm/resource_dns.tf`, the `windns` resource in `./resource_clusters.tf`, and the `windns` provider from `./provider.tf` and `./modules/vm/provider.tf`)
 
 For more info on creating and configuring the VM template, see [vm_template_ubuntu.md](./vm_template_ubuntu.md).
 
 You will need the following tools installed on your local machine:
 
-- Terraform v1.15.8 or higher.
+- Terraform v1.9 or higher.
 - PowerShell Core 7 or above
 - SSH client
 - kubectl
@@ -33,6 +72,7 @@ You will also need to provide the following in local config:
 
 - Hostname of vCenter
 - Name of ESXi host and Datastore to create VMs on.
+- Name of your VM template, as it appears in vCenter (`vm_template_name`)
 - vCenter credentials used by Terraform for the creation / destruction of VMs and other resources.
 - vCenter credentials to pass into the Kubernetes CPI/CSI drivers for use within the cluster.
 - A private key that can be used for SSH into the VMs
@@ -47,23 +87,70 @@ If you want to connect to Azure Arc you will need:
 
 - Azure tenant and subscription IDs
 - Resource group name
-- Client ID and secret of service principle with the following RBAC roles:
+- Client ID and secret of a service principal with the following RBAC roles:
   - `Kubernetes Cluster - Azure Arc Onboarding`
   - `Azure Kubernetes Service Arc Contributor Role` (required for clean up)
 
+## Getting started
+
+1. Build the VM template as described in [vm_template_ubuntu.md](./vm_template_ubuntu.md). You can call it anything; set `vm_template_name` to its name in the next step.
+2. Copy the example config files and fill them in:
+   ```powershell
+   Copy-Item terraform.tfvars.example terraform.tfvars
+   Copy-Item secrets.auto.tfvars.example secrets.auto.tfvars
+   ```
+   Both copies are git-ignored.
+3. Define your clusters in `kubernetes_clusters`. See [EXAMPLES.md](./EXAMPLES.md) for every option with worked examples.
+4. Run Terraform from PowerShell:
+   ```powershell
+   terraform init
+   terraform apply
+   ```
+5. Use the generated kubeconfig:
+   ```powershell
+   kubectl get nodes --kubeconfig ./cluster_files/kube_config/<cluster>.conf
+   ```
+
+### State
+
+No backend is configured, so state is stored locally in `terraform.tfstate` (git-ignored). The state contains secrets. To use a remote backend without committing it, create a `backend_override.tf` (git-ignored by the `*_override.tf` rule), for example:
+
+```hcl
+terraform {
+  backend "azurerm" {
+    resource_group_name  = "my-rg"
+    storage_account_name = "mystorageaccount"
+    container_name       = "tfstate"
+    key                  = "vmware.tfstate"
+    use_azuread_auth     = true
+  }
+}
+```
+
 ## Creation
 
-VMs are created via the `vm` module in the `./modules` directory. Several PowerShell scripts in `./modules/scripts` are used to extract the kubeconfig for local use, the `kubeadm join` command for worker nodes to join the cluster, and ones that attempts to retrieve the Sealed Secrets public cert for local use with the kubeseal CLI. See: https://kubeseal.com/. These files are written to `./cluster_files`.
+VMs are created via the `vm` module in `./modules/vm`. The VM is cloned from the template, and VMware guest customization runs [`vm_init.sh`](./modules/vm/scripts/vm_init.sh). That script partitions and mounts the master's data disk, configures static networking, disables IPv6 and unattended-upgrades, and then runs the AutoK8s install script for the node's role. The log is written to `/var/log/k8s_vm_init.log` on each node.
 
-After the main Autok8s scripts have run, the VMware Autok8s [scripts](https://github.com/7wingfly/autok8s/tree/main/vmware) are then executed which install the vSphere CPI and CSI drivers. This project uses Terraform to create and assign tags for `k8s-region` and `k8s-zone` which are used by the CPI driver to add labels to nodes. 
+Several PowerShell scripts in `./modules/vm/scripts` connect to the master over SSH to extract:
+- the kubeconfig for local use
+- the `kubeadm join` command for worker nodes to join the cluster
+- the Sealed Secrets public cert, for local use with the kubeseal CLI. See: https://kubeseal.com/
 
-If you have opted to connect to Azure Arc, on the master node, the init script will run `az connectedk8s connect` with options to enable workload identity the OIDC issuer, install the features `cluster-connect` and `azure-rbac`, and install the Key Vault secrets provider extension. Finally, it will append the Azure Arc OIDC issuer URL to kube-apiserver manifest to enable workload identity.
+These files are written to `./cluster_files`.
+
+After the main AutoK8s scripts have run, the VMware AutoK8s [scripts](https://github.com/7wingfly/autok8s/tree/main/vmware) are then executed, which install the vSphere CPI and CSI drivers. This project uses Terraform to create and assign tags for `k8s-region` and `k8s-zone`, which are used by the CPI driver to add labels to nodes.
+
+If you have opted to connect to Azure Arc, on the master node the init script will run `az connectedk8s connect` with options to enable workload identity and the OIDC issuer, install the features `cluster-connect` and `azure-rbac`, and install the Key Vault secrets provider extension. Finally, it will append the Azure Arc OIDC issuer URL to the kube-apiserver manifest to enable workload identity.
+
+Changes to `vm_init.sh` do not affect existing VMs. Bump a cluster's `cluster_build` to rebuild it with the current script.
 
 ### Destruction
 
-Upon destruction of a cluster, the the `secret` containing Kubeseal private key is extracted and stored in `./cluster_files/backup/<cluster_name>/sealed-secrets.yaml`. If the cluster is recreated, this `secret` is restored and replaces the one generated by the Kubeseal helm chart. This is so that previous `sealedsecrets` can be decryted after a cluster rebuild. 
+Upon destruction of a cluster, the `secret` containing the Sealed Secrets private key is extracted and stored in `./cluster_files/backup/<cluster_name>/sealed-secrets.yaml`. If the cluster is recreated, this `secret` is restored and replaces the one generated by the Sealed Secrets Helm chart. This means that previous `SealedSecret`s can still be decrypted after a cluster rebuild.
 
-Additionally, when a worker node is destroyed, a script is run which drains and cordons the node. The script exists within a `null_resource` called `drain_node` which can be found in `./moudles/vm/main.tf`.
+All PodDisruptionBudgets are deleted before the nodes are destroyed, so that draining is not blocked.
+
+Additionally, when a worker node is destroyed, a script is run which cordons and drains the node and then deletes it from the cluster. The script exists within a `null_resource` called `drain_node`, which can be found in [`./modules/vm/resource_cleanup.tf`](./modules/vm/resource_cleanup.tf).
 
 The Azure Arc resource will also be deleted when a whole cluster is destroyed.
 
