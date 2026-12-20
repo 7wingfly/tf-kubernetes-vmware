@@ -59,7 +59,8 @@ In order to use this project you will need the following:
 - A DHCP server on the VM network. Worker nodes use DHCP, and master nodes use it at first boot before switching to their static IP.
 - A Windows DNS server with SSH enabled (optional). 
 
-> [!TIP] If you don't use Windows DNS, remove the following. Each one is marked with a comment, so you can find them all by searching the project for `don't use Windows DNS`:
+> [!TIP] 
+> If you don't use Windows DNS, remove the following. Each one is marked with a comment, so you can find them all by searching the project for `don't use Windows DNS`:
 >  - The file `./modules/vm/resource_dns.tf`
 >  - The `windns` provider from `./provider.tf` (two places) and `./modules/vm/provider.tf`
 >  - The `windns` resource in `./resource_clusters.tf`
