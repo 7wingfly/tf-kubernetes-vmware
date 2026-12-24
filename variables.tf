@@ -255,6 +255,9 @@ variable "kubernetes_clusters" {
     cni                       = string
     cni_options               = optional(string, "")
     load_balancer             = optional(string, "metallb")
+    load_balancer_mode        = optional(string, "layer2")
+    bgp_peer_address          = optional(string, "")
+    bgp_peer_asn              = optional(string, "")
     cluster_build             = optional(string, "1")
     k8s_version               = optional(string, "latest")
     k8s_install_git_branch    = optional(string, "main")
