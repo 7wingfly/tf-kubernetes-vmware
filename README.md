@@ -24,7 +24,7 @@ I built this project for my personal home lab and have made it public as it may 
 **Networking**
 - Per-cluster port group, so clusters can be placed on different networks or VLANs.
 - CNI: Flannel or Cilium, with custom Cilium Helm options.
-- `LoadBalancer` services via MetalLB, Cilium LB IPAM or none, using an IP range per cluster.
+- `LoadBalancer` services via MetalLB, Cilium LB IPAM or none, using an IP range per cluster. You can also choose between `layer2` (default) and `bgp` modes.
 - Static IP (plus optional additional IPs) on the master. Gateway and DNS servers are taken from DHCP unless set explicitly, and MTU (e.g. jumbo frames) is configurable globally or per cluster.
 - Windows DNS A records for every node, plus an optional `*.<cluster>.<zone>` wildcard record pointing at the cluster's first load balancer IP.
 
@@ -59,6 +59,7 @@ In order to use this project you will need the following:
   - SSH enabled with your public key authorized in `/home/<user>/.ssh/authorized_keys`.
 - A DHCP server on each network (port group) that clusters are connected to. Worker nodes use DHCP, and master nodes use it at first boot before switching to their static IP.
 - A Windows DNS server with SSH enabled (optional). 
+- A router that supports BGP (optional, only required if you want to use the `bgp` load balancer mode). See the BGP [example](./EXAMPLES.md#bgp-load-balancer) for details.
 
 > [!TIP] 
 > If you don't use Windows DNS, remove the following. Each one is marked with a comment, so you can find them all by searching the project for `don't use Windows DNS`:

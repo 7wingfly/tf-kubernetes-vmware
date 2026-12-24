@@ -7,6 +7,7 @@ Only `name`, `master_ip`, `lb_ip_range` and `cni` are required. Everything else 
 - [Minimal single-node cluster](#minimal-single-node-cluster)
 - [Master with worker nodes](#master-with-worker-nodes)
 - [Cilium CNI and load balancer](#cilium-cni-and-load-balancer)
+- [BGP load balancer](#bgp-load-balancer)
 - [Pinning the Kubernetes version](#pinning-the-kubernetes-version)
 - [Node sizing](#node-sizing)
 - [Static networking](#static-networking)
@@ -70,6 +71,57 @@ Changing `worker_nodes` scales the cluster. When a worker is removed it is cordo
     worker_nodes  = 2
   }
 ```
+
+## BGP load balancer
+
+By default load balancer IPs are announced in `layer2` mode, which means `lb_ip_range` has to be in the same subnet as the nodes. If you have a router that supports BGP you can set `load_balancer_mode` to `bgp` instead. The nodes will then peer with your router and advertise each load balancer IP as a route, so `lb_ip_range` can be in a completely separate subnet. This works with both `metallb` and `cilium`.
+
+```hcl
+  {
+    name               = "bgp"
+    master_ip          = "192.168.0.30"
+    lb_ip_range        = "192.168.10.10-192.168.10.19"
+    cni                = "cilium"
+    load_balancer      = "cilium"
+    load_balancer_mode = "bgp"
+    bgp_peer_address   = "192.168.0.1" # your router
+    bgp_peer_asn       = "65000"       # your router's AS number
+    worker_nodes       = 2
+  }
+```
+
+You will also need to configure BGP on your router. The nodes use the AS number `65010`, which is the default in AutoK8s, so your router must be set up to accept peers with that number. Here's an example config for routers that use FRR, such as UniFi gateways:
+
+```
+router bgp 65000
+ bgp router-id 192.168.0.1
+ neighbor K8S peer-group
+ neighbor K8S remote-as 65010
+ bgp listen range 192.168.0.0/24 peer-group K8S
+ !
+ address-family ipv4 unicast
+  neighbor K8S activate
+  neighbor K8S soft-reconfiguration inbound
+  neighbor K8S route-map K8S-IN in
+  neighbor K8S route-map K8S-OUT out
+  maximum-paths 8
+ exit-address-family
+!
+ip prefix-list K8S-LB seq 10 permit 192.168.10.0/24 ge 32
+!
+route-map K8S-IN permit 10
+ match ip address prefix-list K8S-LB
+!
+route-map K8S-OUT deny 10
+```
+
+The `bgp listen range` is the subnet your nodes are in. Any node in that subnet can peer with the router, meaning you don't need to change the config when you add or rebuild nodes. The `prefix-list` is the subnet your load balancer IPs are in, and the router will ignore any routes outside of it.
+
+> [!IMPORTANT]
+>
+> - Multiple clusters can peer with the same router, but each one must have its own `lb_ip_range`.
+> - You do not need to create a network or VLAN on your router for the load balancer IPs.
+> - With `metallb`, only the worker nodes will announce load balancer IPs. If the cluster has no worker nodes then the master node will announce them instead.
 
 ## Pinning the Kubernetes version
 
@@ -303,6 +355,9 @@ The node VMs are replaced when `cluster_build` or `cni` changes. Bump `cluster_b
 | `cni` | *required* | `flannel` or `cilium`. |
 | `cni_options` | `""` | Extra Helm `--set` flags for the CNI. |
 | `load_balancer` | `metallb` | `metallb`, `cilium` (needs Cilium CNI) or `none`. |
+| `load_balancer_mode` | `layer2` | How load balancer IPs are announced. `layer2` or `bgp`. |
+| `bgp_peer_address` | `""` | IP address of the router to peer with. Required when `load_balancer_mode` is `bgp`. |
+| `bgp_peer_asn` | `""` | AS number of the router. Required when `load_balancer_mode` is `bgp`. |
 | `master_additional_ips` | `[]` | Extra static IPs on the master NIC. |
 | `master_ip_cidr` | `master_ip_cidr` (`24`) | Prefix length of the static IPs. |
 | `master_gateway` | `master_gateway` (DHCP) | Default gateway for the master. |
