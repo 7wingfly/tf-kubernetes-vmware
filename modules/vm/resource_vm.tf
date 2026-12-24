@@ -69,7 +69,10 @@ resource "vsphere_virtual_machine" "kubernetes_node" {
           k8s_cni                    = var.k8s_cni
           k8s_cni_options            = var.k8s_cni_options
           k8s_load_balancer          = var.k8s_load_balancer
+          k8s_load_balancer_mode     = var.k8s_load_balancer_mode
           k8s_load_balancer_ip_range = var.k8s_load_balancer_ip_range
+          k8s_bgp_peer_address       = var.k8s_bgp_peer_address
+          k8s_bgp_peer_asn           = var.k8s_bgp_peer_asn
 
           # Worker node vars
           k8s_join_ip        = var.k8s_join_ip

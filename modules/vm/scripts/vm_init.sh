@@ -232,7 +232,10 @@ SYSCTL
       --k8s-cni ${k8s_cni} \
       --k8s-cni-options "${k8s_cni_options}" \
       --k8s-load-balancer ${k8s_load_balancer} \
+      --k8s-load-balancer-mode ${k8s_load_balancer_mode} \
       --k8s-load-balancer-ip-range ${k8s_load_balancer_ip_range} \
+      --k8s-bgp-peer-address "${k8s_bgp_peer_address}" \
+      --k8s-bgp-peer-asn "${k8s_bgp_peer_asn}" \
       --k8s-allow-master-node-schedule ${k8s_allow_master_schedule} \
       --k8s-cloud-provider "$cloud_provider" \
       --nfs-default-storage-class true \

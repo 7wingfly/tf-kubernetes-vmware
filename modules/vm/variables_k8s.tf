@@ -58,9 +58,36 @@ variable "k8s_load_balancer" {
   }
 }
 
+variable "k8s_load_balancer_mode" {
+  type = string
+  default = "layer2" 
+  validation {
+    condition     = can(regex("^(layer2|bgp)$", var.k8s_load_balancer_mode))
+    error_message = "Supported load balancer modes are 'layer2' or 'bgp'."
+  }
+}
+
 variable "k8s_load_balancer_ip_range" {
   type    = string
   default = ""
+}
+
+variable "k8s_bgp_peer_address" {
+  type    = string
+  default = ""
+  validation {
+    condition     = var.k8s_load_balancer_mode != "bgp" || var.k8s_bgp_peer_address != ""
+    error_message = "k8s_bgp_peer_address is required when k8s_load_balancer_mode is bgp."
+  }
+}
+
+variable "k8s_bgp_peer_asn" {
+  type    = string
+  default = ""
+  validation {
+    condition     = var.k8s_load_balancer_mode != "bgp" || var.k8s_bgp_peer_asn != ""
+    error_message = "k8s_bgp_peer_asn is required when k8s_load_balancer_mode is bgp."
+  }
 }
 
 variable "k8s_cni" {
