@@ -101,6 +101,7 @@ resource "vsphere_virtual_machine" "kubernetes_node" {
           azure_arc_location        = var.azure_arc_location
           azure_arc_keyvault_csi    = var.azure_arc_keyvault_csi
           azure_arc_resource_name   = local.azure_arc_resource_name
+          azure_arc_acr_registry    = var.azure_arc_acr_registry
         })
       }
     }

@@ -358,6 +358,30 @@ SYSCTL
       if [[ -n "$azure_oidc_issuer_url" ]]; then
         sed -i "s|^\(\s*\)- --service-account-issuer=https://kubernetes.default.svc.cluster.local|\1- --service-account-issuer=$azure_oidc_issuer_url\n\1- --service-account-issuer=https://kubernetes.default.svc.cluster.local|" /etc/kubernetes/manifests/kube-apiserver.yaml
         log "Added OIDC issuer $azure_oidc_issuer_url to kube-apiserver."
+
+        # The manifest edit makes kubelet restart kube-apiserver. If cilium-operator restarts before the API server is
+        # ready again it permanently disables its Gateway API controller, so wait and then restart it cleanly.
+        if [ "${k8s_cni}" = "cilium" ]; then
+          log "Waiting for kube-apiserver to restart with the new OIDC issuer ..."
+          apiserver_ready=false
+          for _ in $(seq 1 60); do
+            if pgrep -ax kube-apiserver | grep -qF -- "--service-account-issuer=$azure_oidc_issuer_url" \
+              && kubectl get --raw=/readyz --request-timeout=5s >/dev/null 2>&1; then
+              apiserver_ready=true
+              break
+            fi
+            sleep 5
+          done
+
+          if [ "$apiserver_ready" = true ]; then
+            log "Restarting Cilium Operator ..."
+            kubectl rollout restart deployment cilium-operator -n kube-system >> "$logPath" 2>&1 \
+              && kubectl rollout status deployment cilium-operator -n kube-system --timeout=5m >> "$logPath" 2>&1 \
+              || log "WARNING: Failed to restart Cilium Operator. Gateway API may not work until it is restarted."
+          else
+            log "WARNING: kube-apiserver was not ready in time. Cilium Operator was not restarted, so Gateway API may not work."
+          fi
+        fi
       else
         log "Failed to retrieve OIDC issuer URL."
       fi
@@ -370,6 +394,51 @@ SYSCTL
       --discovery-token-ca-cert-hash ${k8s_join_cert_hash} \
       --k8s-cloud-provider "$cloud_provider" \
       >> "$logPath" 2>&1
+
+    if [ -n "${azure_arc_acr_registry}" ]; then
+      log "Installing the ACR credential provider for ${azure_arc_acr_registry}"
+
+      plugin_url="https://github.com/kubernetes-sigs/cloud-provider-azure/releases/download/v1.37.7/azure-acr-credential-provider-linux-amd64"
+      plugin_sha="c9d0a008fb38c3d2a539e1d3acb3348afc0e751b916860bd84bfd3eb6244e586"
+      plugin_dir="/usr/local/bin/credential-providers"
+
+      cat <<EOF > /etc/kubernetes/acr-credential-provider.json
+{
+  "cloud": "AzurePublicCloud",
+  "tenantId": "${azure_arc_tenant_id}",
+  "useManagedIdentityExtension": true
+}
+EOF
+
+      cat <<EOF > /etc/kubernetes/credential-provider.yaml
+apiVersion: kubelet.config.k8s.io/v1
+kind: CredentialProviderConfig
+providers:
+  - name: acr-credential-provider
+    apiVersion: credentialprovider.kubelet.k8s.io/v1
+    matchImages:
+      - ${azure_arc_acr_registry}
+    defaultCacheDuration: 10m
+    args:
+      - /etc/kubernetes/acr-credential-provider.json
+    tokenAttributes:
+      serviceAccountTokenAudience: api://AzureADTokenExchange
+      cacheType: ServiceAccount
+      requireServiceAccount: true
+      requiredServiceAccountAnnotationKeys:
+        - kubernetes.azure.com/acr-client-id
+        - kubernetes.azure.com/acr-tenant-id
+EOF
+
+      if curl -fsSL --retry 3 "$plugin_url" -o /tmp/acr-credential-provider 2>> "$logPath" \
+        && echo "$plugin_sha  /tmp/acr-credential-provider" | sha256sum -c >> "$logPath" 2>&1 \
+        && install -D -m 0755 /tmp/acr-credential-provider "$plugin_dir/acr-credential-provider"; then
+        echo "KUBELET_EXTRA_ARGS=\"--image-credential-provider-config=/etc/kubernetes/credential-provider.yaml --image-credential-provider-bin-dir=$plugin_dir\"" > /etc/default/kubelet
+        systemctl restart kubelet
+      else
+        log "WARNING: ACR credential provider install failed. Images from ${azure_arc_acr_registry} will not pull on this node."
+      fi
+    fi
 
     if [ "${k8s_vmware_csi_install}" = true ]; then
       /tmp/install_vmware_csi_cpi.sh \

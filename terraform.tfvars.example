@@ -43,6 +43,7 @@ win_dns_server = "dc01.example.com"
 # azure_arc_subscription_id = "00000000-0000-0000-0000-000000000000"
 # azure_arc_resource_group  = "rg-arc-clusters"
 # azure_arc_location        = "uksouth"
+# azure_arc_acr_registry    = "myregistry.azurecr.io"
 
 kubernetes_clusters = [
   {

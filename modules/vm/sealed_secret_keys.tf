@@ -31,10 +31,29 @@ resource "null_resource" "backup_flux_sealed_secrets_certs" {
     interpreter = ["pwsh", "-Command"]
     command     = <<-EOT
       [IO.Directory]::CreateDirectory((Split-Path "${self.triggers.file}")) | Out-Null
-      [string] $secretName = $(kubectl get secret -l sealedsecrets.bitnami.com/sealed-secrets-key=active -n flux-system -o=jsonpath='{.items[0].metadata.name}' --kubeconfig ${self.triggers.kube_config})
-      [string] $secret = $(kubectl get secret $secretName -n flux-system -o yaml --kubeconfig ${self.triggers.kube_config} | Out-String)
-      if ($?) {
-        [IO.File]::WriteAllText("${self.triggers.file}", $secret)
+      $secrets = kubectl get secret -l sealedsecrets.bitnami.com/sealed-secrets-key=active -n flux-system -o yaml --kubeconfig ${self.triggers.kube_config} | Out-String
+      if ($LASTEXITCODE -eq 0 -and $secrets -match "tls.key") {
+        [IO.File]::WriteAllText("${self.triggers.file}", $secrets)
+      }
+    EOT
+    on_failure  = continue
+  }
+}
+
+resource "null_resource" "initial_backup_flux_sealed_secrets_certs" {
+  count      = var.k8s_master_node && var.flux_install ? 1 : 0
+  depends_on = [local_sensitive_file.kube_config]
+  triggers = {
+    cert = data.external.flux_sealed_secrets_cert_crt[0].result.content
+  }
+  provisioner "local-exec" {
+    interpreter = ["pwsh", "-Command"]
+    command     = <<-EOT
+      if (Test-Path "${local.flux_sealed_secrets_backup_file}") { exit 0 }
+      $secrets = kubectl get secret -l sealedsecrets.bitnami.com/sealed-secrets-key=active -n flux-system -o yaml --kubeconfig ${local.kube_config_file} | Out-String
+      if ($LASTEXITCODE -eq 0 -and $secrets -match "tls.key") {
+        [IO.Directory]::CreateDirectory((Split-Path "${local.flux_sealed_secrets_backup_file}")) | Out-Null
+        [IO.File]::WriteAllText("${local.flux_sealed_secrets_backup_file}", $secrets)
       }
     EOT
     on_failure  = continue
