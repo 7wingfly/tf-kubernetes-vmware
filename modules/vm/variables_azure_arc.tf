@@ -46,3 +46,9 @@ variable "azure_arc_keyvault_csi" {
   default     = false
   description = "Install Azure Key Vault CSI driver."
 }
+
+variable "azure_arc_acr_registry" {
+  type        = string
+  default     = ""
+  description = "Azure Container Registry that worker nodes can pull images from using workload identity, e.g. myregistry.azurecr.io."
+}

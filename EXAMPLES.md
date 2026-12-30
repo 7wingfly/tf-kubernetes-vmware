@@ -17,6 +17,7 @@ Only `name`, `master_ip`, `lb_ip_range` and `cni` are required. Everything else 
 - [Flux GitOps](#flux-gitops)
 - [Resource reservations](#resource-reservations)
 - [Azure Arc](#azure-arc)
+- [Pulling images from Azure Container Registry](#pulling-images-from-azure-container-registry)
 - [Kitchen sink](#kitchen-sink)
 - [Rebuilding a cluster](#rebuilding-a-cluster)
 - [Attribute reference](#attribute-reference)
@@ -265,7 +266,7 @@ With `flux_install = true`, Flux is bootstrapped into a GitHub repo owned by `fl
   }
 ```
 
-When the cluster is destroyed, the Sealed Secrets private key is backed up to `./cluster_files/backup/<cluster>/sealed-secrets.yaml` and restored when the cluster is rebuilt. Existing `SealedSecret`s in the repo therefore keep working.
+The Sealed Secrets private key is backed up to `./cluster_files/backup/<cluster>/sealed-secrets.yaml` and restored when the cluster is rebuilt. Existing `SealedSecret`s in the repo therefore keep working.
 
 ## Resource reservations
 
@@ -306,6 +307,123 @@ Credentials come from `azure_arc_tenant_id`, `azure_arc_client_id` and `azure_ar
 
 The Arc resource is named `vmware-<cluster>-k8s` and is deleted when the cluster is destroyed.
 
+## Pulling images from Azure Container Registry
+
+Set `azure_arc_acr_registry` to let pods pull images from an Azure Container Registry using workload identity, so you don't have to create `imagePullSecrets`. Each app pulls its images with its own managed identity. The cluster must be connected to Azure Arc and have at least one worker node, as the credential provider is only installed on workers.
+
+```hcl
+  {
+    name                   = "acr"
+    master_ip              = "192.168.0.31"
+    lb_ip_range            = "192.168.0.32-192.168.0.39"
+    cni                    = "cilium"
+    worker_nodes           = 2
+    azure_arc_connected    = true
+    azure_arc_acr_registry = "myregistry.azurecr.io"
+  }
+```
+
+You can also set `azure_arc_acr_registry` as a top-level variable to use the same registry for every Arc-connected cluster. Set it to `""` on a cluster to opt out.
+
+This project only configures the nodes. You will also need the following in Azure and in the cluster. The examples are for an app called `my-app`, which has a namespace and service account of the same name.
+
+### Azure
+
+Each app needs a managed identity with the `AcrPull` role on the registry, and a federated credential that trusts the app's service account. Here's an example in Terraform:
+
+```hcl
+data "azapi_resource" "arc_cluster" {
+  type                   = "Microsoft.Kubernetes/connectedClusters@2026-05-01"
+  name                   = "vmware-acr-k8s"
+  parent_id              = azurerm_resource_group.example.id
+  response_export_values = ["properties.oidcIssuerProfile.issuerUrl"]
+}
+
+resource "azurerm_user_assigned_identity" "my_app" {
+  name                = "my-app"
+  resource_group_name = azurerm_resource_group.example.name
+  location            = azurerm_resource_group.example.location
+}
+
+resource "azurerm_federated_identity_credential" "my_app" {
+  name                = "my-app"
+  resource_group_name = azurerm_resource_group.example.name
+  parent_id           = azurerm_user_assigned_identity.my_app.id
+  audience            = ["api://AzureADTokenExchange"]
+  issuer              = data.azapi_resource.arc_cluster.output.properties.oidcIssuerProfile.issuerUrl
+  subject             = "system:serviceaccount:my-app:my-app" # system:serviceaccount:<namespace>:<service account>
+}
+
+resource "azurerm_role_assignment" "my_app_acr_pull" {
+  scope                = azurerm_container_registry.example.id
+  role_definition_name = "AcrPull"
+  principal_id         = azurerm_user_assigned_identity.my_app.principal_id
+  principal_type       = "ServicePrincipal"
+}
+
+output "my_app_client_id" {
+  value = azurerm_user_assigned_identity.my_app.client_id
+}
+```
+
+The cluster must have finished connecting to Azure Arc before you apply this. The issuer URL changes when a cluster is rebuilt, so you will need to apply it again after a rebuild.
+
+### Cluster permissions
+
+Nodes aren't allowed to request the service account tokens by default. Add the following to each cluster.
+
+```yaml
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRole
+metadata:
+  name: kubelet-acr-token-audience
+rules:
+  - apiGroups: [""]
+    resources: ["api://AzureADTokenExchange"]
+    verbs: ["request-serviceaccounts-token-audience"]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRoleBinding
+metadata:
+  name: kubelet-acr-token-audience
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: ClusterRole
+  name: kubelet-acr-token-audience
+subjects:
+  - apiGroup: rbac.authorization.k8s.io
+    kind: Group
+    name: system:nodes
+```
+
+### Service account
+
+Annotate the app's service account with the client ID of its managed identity and your tenant ID, then use the service account in the pod:
+
+```yaml
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: my-app
+  namespace: my-app
+  annotations:
+    kubernetes.azure.com/acr-client-id: 00000000-0000-0000-0000-000000000000
+    kubernetes.azure.com/acr-tenant-id: 00000000-0000-0000-0000-000000000000
+---
+apiVersion: v1
+kind: Pod
+metadata:
+  name: my-app
+  namespace: my-app
+spec:
+  serviceAccountName: my-app
+  containers:
+    - name: my-app
+      image: myregistry.azurecr.io/my-app:1.0.0
+```
+
+If the app also needs to sign in to other Azure services, such as a storage account, it can use the same managed identity and service account. Add the annotation `azure.workload.identity/client-id` to the service account with the same client ID, and the label `azure.workload.identity/use: "true"` to the pod.
+
 ## Kitchen sink
 
 ```hcl
@@ -335,6 +453,7 @@ The Arc resource is named `vmware-<cluster>-k8s` and is deleted when the cluster
     dns_domains               = ["example.com"]
     flux_install              = true
     azure_arc_connected       = true
+    azure_arc_acr_registry    = "myregistry.azurecr.io"
     cluster_build             = "1"
   }
 ```
@@ -392,3 +511,4 @@ The node VMs are replaced when `cluster_build` or `cni` changes. Bump `cluster_b
 | `azure_arc_resource_group` | `azure_arc_resource_group` | Arc resource group. |
 | `azure_arc_location` | `azure_arc_location` (`uksouth`) | Arc region. |
 | `azure_arc_keyvault_csi` | `true` | Install the Key Vault Secrets Provider extension. |
+| `azure_arc_acr_registry` | `azure_arc_acr_registry` | Azure Container Registry that worker nodes can pull images from using workload identity, e.g. `myregistry.azurecr.io`. Requires `azure_arc_connected` and at least one worker node. |

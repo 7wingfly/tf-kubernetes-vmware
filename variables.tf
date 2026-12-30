@@ -208,6 +208,12 @@ variable "azure_arc_location" {
   description = "Default Azure region for Arc-connected clusters. Override per cluster."
 }
 
+variable "azure_arc_acr_registry" {
+  type        = string
+  default     = ""
+  description = "Default Azure Container Registry that Arc-connected clusters can pull images from using workload identity. Override per cluster."
+}
+
 ################################################################################
 # Resource reservations
 ################################################################################
@@ -278,6 +284,7 @@ variable "kubernetes_clusters" {
     azure_arc_resource_group  = optional(string, null) # falls back to var.azure_arc_resource_group
     azure_arc_location        = optional(string, null) # falls back to var.azure_arc_location
     azure_arc_keyvault_csi    = optional(bool, true)
+    azure_arc_acr_registry    = optional(string, null) # falls back to var.azure_arc_acr_registry
   }))
 
   validation {

@@ -145,6 +145,8 @@ module "kubernetes_node_worker" {
   k8s_vmware_cpi_zone_tag_category    = vsphere_tag_category.k8s_zone.name
   k8s_vmware_cpi_region_tag           = each.value.cluster.vmware_cpi_region
   k8s_vmware_cpi_zone_tag             = each.value.cluster.vmware_cpi_zone
+  azure_arc_tenant_id                 = var.azure_arc_tenant_id
+  azure_arc_acr_registry              = each.value.cluster.azure_arc_acr_registry
 }
 
 # Remove this resource if you don't use Windows DNS.

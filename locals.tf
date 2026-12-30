@@ -15,6 +15,7 @@ locals {
       azure_arc_subscription_id = c.azure_arc_subscription_id != null ? c.azure_arc_subscription_id : var.azure_arc_subscription_id
       azure_arc_resource_group  = c.azure_arc_resource_group != null ? c.azure_arc_resource_group : var.azure_arc_resource_group
       azure_arc_location        = coalesce(c.azure_arc_location, var.azure_arc_location)
+      azure_arc_acr_registry    = !c.azure_arc_connected ? "" : c.azure_arc_acr_registry != null ? c.azure_arc_acr_registry : var.azure_arc_acr_registry
     })
   ]
 
