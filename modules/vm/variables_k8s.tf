@@ -15,7 +15,7 @@ variable "k8s_output_path" {
 }
 
 variable "cluster_build" {
-  type = string
+  type        = string
   description = "The cluster build version. Use this to trigger a rebuild of the cluster."
 }
 
@@ -59,8 +59,8 @@ variable "k8s_load_balancer" {
 }
 
 variable "k8s_load_balancer_mode" {
-  type = string
-  default = "layer2" 
+  type    = string
+  default = "layer2"
   validation {
     condition     = can(regex("^(layer2|bgp)$", var.k8s_load_balancer_mode))
     error_message = "Supported load balancer modes are 'layer2' or 'bgp'."

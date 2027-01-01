@@ -151,8 +151,8 @@ module "kubernetes_node_worker" {
 
 # Remove this resource if you don't use Windows DNS.
 resource "windns" "wc_gateway" {
-  for_each    = { for entry in local.app_domains : lower("${entry.cluster_name}-${entry.zone_name}") => entry }
-  record_name = each.value.name
+  for_each    = { for entry in local.app_domains : lower("${entry.name}${entry.name != "" ? "." : ""}${entry.zone_name}") => entry }
+  record_name = each.value.name != "" ? each.value.name : "'@'"
   record_type = "A"
   zone_name   = each.value.zone_name
   ipv4address = each.value.ip

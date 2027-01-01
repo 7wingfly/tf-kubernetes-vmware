@@ -231,7 +231,7 @@ By default VMs are placed on `esxi_hostname` / `template_datastore` and connecte
 
 ## Wildcard DNS records
 
-For every zone in `dns_domains`, a record `*.<cluster name>.<zone>` is created on the Windows DNS server. It points at the first IP in `lb_ip_range`, so give your ingress or gateway that address and every hostname under the cluster resolves to it. The default comes from the top-level `dns_wildcard_domains` (empty = no records).
+For every domain in `dns_domains`, a wildcard record containing the cluster name is created on the Windows DNS server, such as `*.apps.example.com`. It points at the first IP in `lb_ip_range`, so give your ingress or gateway that address and every hostname under the cluster resolves to it. The default comes from the top-level `dns_wildcard_domains` (empty = no records).
 
 ```hcl
   {
@@ -242,6 +242,31 @@ For every zone in `dns_domains`, a record `*.<cluster name>.<zone>` is created o
     dns_domains = ["example.com"]
   }
 ```
+
+You can also use sub domains, and add records without the cluster name or the wildcard:
+
+```hcl
+  {
+    name                = "apps"
+    master_ip           = "192.168.0.190"
+    lb_ip_range         = "192.168.0.200-192.168.0.209"
+    cni                 = "cilium"
+    dns_domains         = ["example.com", "api.example.com"]
+    dns_add_clusterless = true
+    dns_add_bare        = true
+  }
+```
+
+This creates the following records, all pointing at `192.168.0.200`:
+
+| Created by | `example.com` | `api.example.com` |
+|---|---|---|
+| `dns_domains` | `*.apps.example.com` | `*.api.apps.example.com` |
+| `dns_add_clusterless` | `*.example.com` | `*.api.example.com` |
+| `dns_add_bare` | `apps.example.com` | `api.apps.example.com` |
+| Both `dns_add_` settings | `example.com` | `api.example.com` |
+
+Only one cluster can use `dns_add_clusterless` for each domain, as the records would be the same for every cluster. The zone is the last two parts of the domain (`example.com`) and must already exist on the DNS server. If it already has any of these records, delete them first, otherwise the name will resolve to both addresses.
 
 Every node also gets an A record in `dns_domain`.
 
@@ -501,7 +526,9 @@ The node VMs are replaced when `cluster_build` or `cni` changes. Bump `cluster_b
 | `vmware_cpi_install` | `false` | Install the vSphere CPI (requires CSI). |
 | `vmware_cpi_region` | `vmware_cpi_region` (`region-1`) | `k8s-region` tag value. |
 | `vmware_cpi_zone` | `vmware_cpi_zone` (`zone-1`) | `k8s-zone` tag value. |
-| `dns_domains` | `dns_wildcard_domains` (`[]`) | Zones to create `*.<name>` records in. |
+| `dns_domains` | `dns_wildcard_domains` (`[]`) | Domains to create `*.<name>` records for. |
+| `dns_add_clusterless` | `false` | Also create the records without the cluster name. |
+| `dns_add_bare` | `false` | Also create the records without the wildcard. |
 | `flux_install` | `false` | Bootstrap Flux and Sealed Secrets. |
 | `flux_git_repo` | `GitOps` | GitHub repo for Flux. |
 | `flux_git_branch` | `main` | Branch for Flux. |

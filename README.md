@@ -26,7 +26,7 @@ I built this project for my personal home lab and have made it public as it may 
 - CNI: Flannel or Cilium, with custom Cilium Helm options.
 - `LoadBalancer` services via MetalLB, Cilium LB IPAM or none, using an IP range per cluster. You can also choose between `layer2` (default) and `bgp` modes.
 - Static IP (plus optional additional IPs) on the master. Gateway and DNS servers are taken from DHCP unless set explicitly, and MTU (e.g. jumbo frames) is configurable globally or per cluster.
-- Windows DNS A records for every node, plus an optional `*.<cluster>.<zone>` wildcard record pointing at the cluster's first load balancer IP.
+- Windows DNS A records for every node, plus optional wildcard records such as `*.<cluster>.<domain>` pointing at the cluster's first load balancer IP.
 
 **Storage**
 - A second disk on the master node, mounted at `/mnt/disk2`, backs NFS (the default `StorageClass`) and SMB persistent volume shares.
@@ -67,8 +67,8 @@ In order to use this project you will need the following:
 >  - The file `./modules/vm/resource_dns.tf`
 >  - The `windns` provider from `./provider.tf` (two places) and `./modules/vm/provider.tf`
 >  - The `windns` resource in `./resource_clusters.tf`
->  - The `win_dns_server` and `dns_wildcard_domains` variables, and the `dns_domains` cluster attribute, in `./variables.tf`
->  - The `dns_domains` line and the `app_domains` block in `./locals.tf`
+>  - The `win_dns_server` and `dns_wildcard_domains` variables, and the `dns_domains`, `dns_add_clusterless` and `dns_add_bare` cluster attributes, in `./variables.tf`
+>  - The `dns_domains`, `dns_add_clusterless` and `dns_add_bare` lines and the `domain_entries` and `app_domains` blocks in `./locals.tf`
 >  - The Windows DNS settings in your `terraform.tfvars`
 
 For more info on creating and configuring the VM template, see [vm_template_ubuntu.md](./vm_template_ubuntu.md).
