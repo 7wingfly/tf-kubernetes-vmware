@@ -1,5 +1,5 @@
 variable "domain" {
-  type = string  
+  type = string
 }
 
 variable "primary_ip_address" {
@@ -21,21 +21,21 @@ variable "additional_ip_addresses" {
 }
 
 variable "ip_cidr" {
-  type        = string
-  default     = "24"  
+  type    = string
+  default = "24"
 }
 
 variable "ip_gateway" {
-  type        = string
-  default     = ""  
+  type    = string
+  default = ""
 }
 
 variable "dns_servers" {
-  type        = list(string)
-  default     = []
+  type    = list(string)
+  default = []
 }
 
 variable "mtu" {
-  type        = number
-  default     = null
+  type    = number
+  default = null
 }

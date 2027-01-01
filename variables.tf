@@ -279,6 +279,8 @@ variable "kubernetes_clusters" {
     vmware_datastore          = optional(string, null)       # falls back to var.template_datastore
     vmware_network            = optional(string, null)       # falls back to var.vsphere_network
     dns_domains               = optional(list(string), null) # falls back to var.dns_wildcard_domains. Delete this line if you don't use Windows DNS.
+    dns_add_clusterless       = optional(bool, false)        # Also create the records without the cluster name. Delete this line if you don't use Windows DNS.
+    dns_add_bare              = optional(bool, false)        # Also create the records without the wildcard. Delete this line if you don't use Windows DNS.
     azure_arc_connected       = optional(bool, false)
     azure_arc_subscription_id = optional(string, null) # falls back to var.azure_arc_subscription_id
     azure_arc_resource_group  = optional(string, null) # falls back to var.azure_arc_resource_group

@@ -8,6 +8,8 @@ locals {
       vmware_cpi_region         = coalesce(c.vmware_cpi_region, var.vmware_cpi_region)
       vmware_cpi_zone           = coalesce(c.vmware_cpi_zone, var.vmware_cpi_zone)
       dns_domains               = c.dns_domains != null ? c.dns_domains : var.dns_wildcard_domains # Delete this line if you don't use Windows DNS.
+      dns_add_clusterless       = c.dns_add_clusterless                                            # Delete this line if you don't use Windows DNS.
+      dns_add_bare              = c.dns_add_bare                                                   # Delete this line if you don't use Windows DNS.
       master_ip_cidr            = coalesce(c.master_ip_cidr, var.master_ip_cidr)
       master_gateway            = c.master_gateway != null ? c.master_gateway : var.master_gateway
       master_dns_servers        = c.master_dns_servers != null ? c.master_dns_servers : var.master_dns_servers
@@ -58,15 +60,55 @@ locals {
 
   template_map = {}
 
-  # Delete app_domains if you don't use Windows DNS.
-  app_domains = flatten([
-    for c in local.clusters : [
+  # Delete domain_entries if you don't use Windows DNS.
+  domain_entries = flatten([
+    for c in local.clusters : concat([
       for domain in c.dns_domains : {
-        cluster_name = c.name
-        zone_name    = domain
-        name         = "*.${lower(c.name)}"
-        ip           = split("-", c.lb_ip_range)[0]
+        cluster     = c
+        domain      = trimspace(domain)
+        labels      = split(".", trimspace(domain))
+        clusterless = false
+        bare        = false
       }
-    ]
+      ], c.dns_add_clusterless ? [
+      for domain in c.dns_domains : {
+        cluster     = c
+        domain      = trimspace(domain)
+        labels      = split(".", trimspace(domain))
+        clusterless = true
+        bare        = false
+      }
+      ] : [], c.dns_add_bare ? [
+      for domain in c.dns_domains : {
+        cluster     = c
+        domain      = trimspace(domain)
+        labels      = split(".", trimspace(domain))
+        clusterless = false
+        bare        = true
+      }
+      ] : [], c.dns_add_clusterless && c.dns_add_bare ? [
+      for domain in c.dns_domains : {
+        cluster     = c
+        domain      = trimspace(domain)
+        labels      = split(".", trimspace(domain))
+        clusterless = true
+        bare        = true
+      }
+    ] : [])
   ])
+
+  # Delete app_domains if you don't use Windows DNS.
+  app_domains = [
+    for entry in local.domain_entries : {
+      cluster_name = entry.cluster.name
+      zone_name    = join(".", slice(entry.labels, length(entry.labels) - 2, length(entry.labels)))
+      sub_domain   = length(entry.labels) > 2 ? join(".", slice(entry.labels, 0, length(entry.labels) - 2)) : ""
+      name = (
+        length(entry.labels) > 2
+        ? "${entry.bare ? "" : "*."}${join(".", slice(entry.labels, 0, length(entry.labels) - 2))}${entry.clusterless ? "" : ".${lower(entry.cluster.name)}"}"
+        : "${entry.bare ? "" : "*"}${entry.clusterless ? "" : "${entry.bare ? "" : "."}${lower(entry.cluster.name)}"}"
+      )
+      ip = split("-", entry.cluster.lb_ip_range)[0]
+    }
+  ]
 }
